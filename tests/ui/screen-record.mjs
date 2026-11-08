@@ -9,14 +9,19 @@ import { _electron as electron } from 'playwright';
  * Screen recording, in the running app: `node tests/ui/screen-record.mjs`
  *
  * With Chromium's stand-in camera and microphone, and the real desktop:
- *   1. "Record the screen…" in the library's + menu lists the screens (each
- *      with its picture) and the windows;
+ *   1. "Record screen or camera…" in the library's + menu lists the camera,
+ *      the screens (each with its picture) and the windows;
  *   2. with the microphone and the webcam on, about three seconds are
  *      recorded, then stopped the way Ctrl+Shift+F9 stops it from another app;
  *   3. the screen goes on a track at the playhead as an MP4 at 30 fps, with
  *      the microphone's sound; the webcam on a track above it, a quarter of
  *      the frame, in the bottom-right corner - both real pictures, not black;
- *      one undo takes both off.
+ *      one undo takes both off;
+ *   4. the camera CHOSEN AS THE THING TO RECORD is recorded on its own: one
+ *      recording, full size, with the microphone in it - no screen, and no
+ *      "camera as well" tick-box, because there is nothing to add it to.
+ *      Talking to the lens used to be impossible here: the dialog refused to
+ *      record until a screen or a window was picked.
  *
  * Needs a build (npm run build). The window is never shown.
  */
@@ -66,12 +71,15 @@ async function main() {
 
     console.log('1. the sources');
     await window.getByTestId('media-add-menu').click();
-    await window.getByRole('menuitem', { name: /Record the screen/ }).click();
+    await window.getByRole('menuitem', { name: /Record screen or camera/ }).click();
     await window.getByTestId('capture-dialog').waitFor({ state: 'visible', timeout: 5_000 });
     await window.getByTestId('capture-source-screen').first().waitFor({ state: 'visible', timeout: 15_000 });
     const screens = await window.getByTestId('capture-source-screen').count();
     const pictured = await window.getByTestId('capture-source-screen').first().locator('img').evaluate((img) => img.src.startsWith('data:image/png') && img.naturalWidth > 0);
     check('it lists the screens, each with its picture', screens >= 1 && pictured, `${screens} screen(s)`);
+    const cameraTile = await window.getByTestId('capture-source-camera').count();
+    const screenFirst = await window.evaluate(() => document.querySelector('[data-testid="capture-source-screen"][aria-checked="true"]') !== null);
+    check('the camera is one of the things to record, and a screen is still what is chosen to start', cameraTile === 1 && screenFirst, `${cameraTile} camera tile, screen chosen ${screenFirst}`);
 
     console.log('2. recording');
     await window.getByTestId('capture-camera').check();
@@ -109,6 +117,43 @@ async function main() {
     await sleep(300);
     const left = await window.evaluate(() => Object.keys(window.__scfStore.getState().project.clips).length);
     check('one undo takes both off the timeline', left === 0, `${left} clips`);
+
+    console.log('4. the camera on its own');
+    await window.getByTestId('media-add-menu').click();
+    await window.getByRole('menuitem', { name: /Record screen or camera/ }).click();
+    await window.getByTestId('capture-dialog').waitFor({ state: 'visible', timeout: 5_000 });
+    await window.getByTestId('capture-source-camera').click();
+    const withCameraGone = await window.getByTestId('capture-camera').count();
+    const canRecord = await window.getByTestId('capture-record').isEnabled();
+    check('with the camera chosen there is no "camera as well" tick-box, and Record is allowed', withCameraGone === 0 && canRecord, `${withCameraGone} tick-boxes, record enabled ${canRecord}`);
+    await window.getByTestId('capture-minimise').uncheck();
+    const assetsBefore = await window.evaluate(() => window.__scfStore.getState().assets.length);
+    await window.getByTestId('capture-record').click();
+    await window.getByTestId('capture-stop').waitFor({ state: 'visible', timeout: 15_000 });
+    await sleep(3000);
+    await window.getByTestId('capture-stop').click();
+    const cameraDone = await window
+      .waitForFunction((was) => window.__scfStore.getState().assets.length > was, assetsBefore, { timeout: 120_000 })
+      .then(() => true)
+      .catch(() => false);
+    await sleep(800);
+    const alone = await window.evaluate(() => {
+      const s = window.__scfStore.getState();
+      const clips = Object.values(s.project.clips);
+      return {
+        clips: clips.length,
+        made: clips.map((clip) => {
+          const asset = s.assets.find((a) => a.uri === clip.sourceUri);
+          return { name: asset?.name, path: asset?.sourcePath, start: clip.startFrame, audio: asset?.hasAudio, scale: clip.transform.scale[0]?.value.x ?? 1 };
+        }),
+      };
+    });
+    const only = alone.made[0];
+    const onlyInfo = only?.path ? probe(only.path) : '';
+    check('just the camera was recorded, and only it: one clip, named after the camera', cameraDone && alone.clips === 1 && /Webcam/.test(only?.name ?? ''), `${alone.clips} clips: ${alone.made.map((one) => one.name).join(', ')}`);
+    check('at the playhead, full size - not a corner of something else', only?.start === 15 && Math.abs(only.scale - 1) < 0.01, JSON.stringify({ start: only?.start, scale: only?.scale }));
+    check('the microphone is in it, and it is an MP4 with a real picture', only?.audio === true && /Video: h264/.test(onlyInfo) && /Audio: aac/.test(onlyInfo) && brightness(only.path) > 3,
+      `${(onlyInfo.match(/Stream[^\n]*/g) ?? []).join(' | ')}`);
 
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
