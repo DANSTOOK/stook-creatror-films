@@ -1426,6 +1426,7 @@ export const en = {
   'proxy.suggestOne': '“{name}” is heavy footage: build its proxy to edit it smoothly',
   'proxy.suggestMany': '{count} heavy clips: build their proxies to edit them smoothly',
   'proxy.suggestAction': 'Build proxies',
+  'proxy.stutter': 'Playback is stuttering on “{name}”: it is heavy footage with no proxy. I can build one and it will play smoothly.',
   'media.title': 'Media',
   'media.import': 'Import',
   'media.importHint': 'Import video, audio and pictures into the bin on show',

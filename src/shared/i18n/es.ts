@@ -1425,6 +1425,7 @@ export const es: Messages = {
   'proxy.suggestOne': '«{name}» es metraje pesado: crea su proxy para editarlo con fluidez',
   'proxy.suggestMany': '{count} clips pesados: crea sus proxies para editarlos con fluidez',
   'proxy.suggestAction': 'Crear proxies',
+  'proxy.stutter': 'La reproducción se atasca en «{name}»: es metraje grande sin proxy. Puedo crearlo y se reproduce suave.',
   'media.title': 'Medios',
   'media.import': 'Importar',
   'media.importHint': 'Importar vídeo, audio e imágenes a la carpeta que se ve',

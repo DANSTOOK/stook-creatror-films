@@ -12,6 +12,8 @@ import { spaceFromSlider } from './spaceFromSlider';
 import { smoothZoom } from '@renderer/components/Timeline/smoothZoom';
 import { useKeyframeWindow } from '@renderer/components/Keyframes/KeyframeWindow';
 import { historyStep } from '@renderer/history/burst';
+import { HeavyPlaybackWatch } from '@renderer/media/heavyPlayback';
+import { buildProxies } from '@renderer/media/useProxies';
 
 /**
  * Playback transport.
@@ -221,6 +223,9 @@ export function runPlaybackClock(frames: FrameSource = editorFrames, startTime =
   let accumulator = 0;
   let handle: number | null = null;
   let reported = false;
+  // Watches for playback stuttering on footage too big for the project,
+  // which is a thing a person can do something about and could not see.
+  const heavy = new HeavyPlaybackWatch();
 
   const tick = (now: number): void => {
     // The next frame is asked for first. Asked for last, as it was, any
@@ -235,9 +240,18 @@ export function runPlaybackClock(frames: FrameSource = editorFrames, startTime =
       // While the sound is being made ready the playhead waits for it
       // (timing/playbackHold), and the wait is not played through afterwards.
       const from = heldClockFrom(now, lastTime);
+      const sinceLast = now - lastTime;
       lastTime = now;
       if (from === null) return;
       const { project, ui, setCurrentFrame, setPlaying } = useProjectStore.getState();
+      // A frame that arrived far too late, on a clip a proxy would fix: said
+      // once, while it is happening, with the button that fixes it.
+      const stutter = heavy.note(sinceLast, now, project, useProjectStore.getState().assets);
+      if (stutter) {
+        notify(t('proxy.stutter', { name: stutter.asset.name }), 'warning', {
+          action: { label: t('proxy.suggestAction'), run: () => void buildProxies([stutter.asset.id]) },
+        });
+      }
       const elapsedSeconds = (now - from) / 1000;
       const loop = ui.loopPlayback ? currentLoopRange(project, ui) : null;
 

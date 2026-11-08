@@ -62,6 +62,19 @@ const FAR_AHEAD_SECONDS = 30;
 const AAC_FRAME_SAMPLES = 1024;
 
 /**
+ * What the streams have done this session, for the perf harness to read.
+ *
+ * Three counters, each one increment: how many frames came out of a decoder,
+ * how many were fed in, and how many times a decoder was started again from
+ * somewhere else. The third is the one worth watching - a restart throws away
+ * what was decoded and feeds it all again, so a stream that restarts often
+ * does many times the work the sound needs, and that cost lands on the main
+ * thread in the middle of playback.
+ */
+export const audioStreamStats = { decoded: 0, fed: 0, restarts: 0 };
+if (typeof window !== 'undefined') (window as { __scfAudioStats?: typeof audioStreamStats }).__scfAudioStats = audioStreamStats;
+
+/**
  * Frames fed before a span that `decodeUncached` is asked for.
  *
  * Only a nicety there: it does NOT make a mid-stream decode match one from
@@ -301,6 +314,7 @@ export class AudioStream {
    * saves winding through everything in front of it.
    */
   private startAt(fromSeconds: number): void {
+    audioStreamStats.restarts += 1;
     this.closeDecoder();
     this.frames = [];
     this.heldSamples = 0;
@@ -326,6 +340,7 @@ export class AudioStream {
         : Math.max(0, Math.round(this.samples[start].time * sampleRate));
     this.decoder = new AudioDecoder({
       output: (data) => {
+        audioStreamStats.decoded += 1;
         try {
           // Sound time from the decoder's label (labelShiftFor).
           const at = Math.round((data.timestamp / 1e6) * sampleRate) + this.labelShift;
@@ -404,6 +419,7 @@ export class AudioStream {
             }),
           );
           this.fedCount += 1;
+          audioStreamStats.fed += 1;
           continue;
         }
 

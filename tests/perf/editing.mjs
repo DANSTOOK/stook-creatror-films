@@ -90,6 +90,12 @@ async function main() {
     window.on('pageerror', (error) => issues.push(`pageerror ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 1000));
     await window.getByRole('button', { name: 'Blank project' }).click({ force: true, timeout: 30_000 });
+    // Shown windows (SCF_BACKGROUND=0) get the welcome tour, which takes the
+    // clicks meant for the editor. Closed if it is there.
+    if (await window.getByTestId('welcome-tour').isVisible().catch(() => false)) {
+      await window.keyboard.press('Escape');
+      await sleep(300);
+    }
     await window.waitForSelector('[data-testid="preview-panel"]', { timeout: 30_000 });
     const gpu = await window.evaluate(() => window.filmora.gpuReport?.().catch(() => null));
     report.gpu = gpu?.devices?.find((device) => device.active)?.name ?? '?';
@@ -208,7 +214,7 @@ async function main() {
       const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
       await cdp.send('Tracing.start', {
         transferMode: 'ReportEvents',
-        traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc'] },
+        traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc', 'toplevel', 'toplevel.flow'] },
       });
       await action();
       await cdp.send('Tracing.end');
@@ -226,6 +232,134 @@ async function main() {
       const longest = main.sort((a, b) => b.dur - a.dur).slice(0, 6);
       console.log('        trace, the longest single slices:');
       for (const event of longest) console.log(`          ${(event.dur / 1000).toFixed(1).padStart(8)} ms  ${event.name}`);
+      /*
+       * The GPU process on its own line.
+       *
+       * The long playback frames were traced to a single `GPUTask` of 78 ms,
+       * and that is a slice this summary used to bury: it sums every name, so
+       * one long GPU task among thousands of short ones disappears into a
+       * total. The worst one is what the open issue is about, so it is
+       * printed whether or not it is among the longest slices overall.
+       */
+      /*
+       * The longest stretch in which the main thread did NOTHING.
+       *
+       * A long frame with no script in it is the hard kind to chase: the
+       * summaries above sum work, and this frame's trouble is the absence of
+       * it. So the main thread's own slices are laid end to end and the
+       * biggest hole between them is printed, with what ran on either side -
+       * which says what the thread was waiting for, rather than what it did.
+       */
+      const threads = new Map();
+      for (const event of main) {
+        const key = `${event.pid}:${event.tid}`;
+        threads.set(key, (threads.get(key) ?? 0) + (event.name === 'FireAnimationFrame' ? 1 : 0));
+      }
+      const mainThread = [...threads.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+      const onMain = main.filter((event) => `${event.pid}:${event.tid}` === mainThread && event.dur > 0).sort((a, b) => a.ts - b.ts);
+      // Only the top-level slices: a nested one is inside its parent's time.
+      const top = [];
+      for (const event of onMain) {
+        const last = top[top.length - 1];
+        if (last && event.ts < last.ts + last.dur) continue;
+        top.push(event);
+      }
+      let hole = { ms: 0, after: '', before: '' };
+      for (let index = 1; index < top.length; index += 1) {
+        const gap = (top[index].ts - (top[index - 1].ts + top[index - 1].dur)) / 1000;
+        if (gap > hole.ms) hole = { ms: gap, after: top[index - 1].name, before: top[index].name };
+      }
+      if (hole.ms > 5) {
+        console.log(`        trace, the longest hole on the main thread: ${hole.ms.toFixed(1)} ms, after ${hole.after}, before ${hole.before}`);
+      }
+
+      /*
+       * The busiest 100 ms the main thread had, broken down.
+       *
+       * A frame can be late without any one task being long: eighty
+       * milliseconds of small tasks delay it just as well, and every summary
+       * that sorts by slice length hides exactly that. This finds the window
+       * where the thread was busiest and says what filled it, which is the
+       * only view that names the cause of a long frame with no long script.
+       */
+      const WINDOW_US = 100_000;
+      if (top.length > 0) {
+        let best = { busy: 0, from: 0 };
+        for (let index = 0; index < top.length; index += 1) {
+          const from = top[index].ts;
+          let busy = 0;
+          for (let other = index; other < top.length && top[other].ts < from + WINDOW_US; other += 1) {
+            busy += Math.min(top[other].dur, from + WINDOW_US - top[other].ts);
+          }
+          if (busy > best.busy) best = { busy, from };
+        }
+        const inside = top.filter((event) => event.ts >= best.from && event.ts < best.from + WINDOW_US);
+        const byName = new Map();
+        for (const event of inside) {
+          const entry = byName.get(event.name) ?? { ms: 0, count: 0 };
+          entry.ms += event.dur / 1000;
+          entry.count += 1;
+          byName.set(event.name, entry);
+        }
+        console.log(`        trace, the busiest 100 ms: ${(best.busy / 1000).toFixed(1)} ms of work in ${inside.length} tasks`);
+        for (const [name, entry] of [...byName.entries()].sort((a, b) => b[1].ms - a[1].ms).slice(0, 6)) {
+          console.log(`          ${entry.ms.toFixed(1).padStart(8)} ms  ${String(entry.count).padStart(4)} ×  ${name}`);
+        }
+        // What was INSIDE those tasks: `RunTask` is only a wrapper, and a
+        // storm of them says how many, not of what.
+        const within = main.filter(
+          (event) => `${event.pid}:${event.tid}` === mainThread && event.name !== 'RunTask' && event.ts >= best.from && event.ts < best.from + WINDOW_US,
+        );
+        const inner = new Map();
+        for (const event of within) {
+          const entry = inner.get(event.name) ?? { ms: 0, count: 0 };
+          entry.ms += event.dur / 1000;
+          entry.count += 1;
+          inner.set(event.name, entry);
+        }
+        for (const [name, entry] of [...inner.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 8)) {
+          console.log(`            inside: ${String(entry.count).padStart(5)} ×  ${entry.ms.toFixed(1).padStart(7)} ms  ${name}`);
+        }
+        // And WHICH functions: a FunctionCall slice carries the name and the
+        // place it was defined, which is the difference between "a thousand
+        // callbacks" and a line of code to go and look at.
+        const named = new Map();
+        for (const event of within) {
+          const data = event.args?.data;
+          if (!data || typeof data.functionName !== 'string') continue;
+          const key = `${data.functionName || '(anonymous)'} @ ${String(data.url ?? '').split('/').pop()}:${data.lineNumber ?? '?'}:${data.columnNumber ?? '?'}`;
+          const entry = named.get(key) ?? { ms: 0, count: 0 };
+          entry.ms += event.dur / 1000;
+          entry.count += 1;
+          named.set(key, entry);
+        }
+        for (const [name, entry] of [...named.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 8)) {
+          console.log(`              ${String(entry.count).padStart(5)} ×  ${entry.ms.toFixed(1).padStart(7)} ms  ${name}`);
+        }
+        // Where a task came from, when it holds no JS at all: the 'toplevel'
+        // category names the C++ that posted it, which is how a storm of
+        // empty tasks gets a culprit instead of a count.
+        const posted = new Map();
+        for (const event of inside) {
+          const data = event.args ?? {};
+          const where = data.src_func ? `${data.src_func} (${String(data.src_file ?? '').split('/').pop()})` : null;
+          if (!where) continue;
+          const entry = posted.get(where) ?? { ms: 0, count: 0 };
+          entry.ms += event.dur / 1000;
+          entry.count += 1;
+          posted.set(where, entry);
+        }
+        for (const [where, entry] of [...posted.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 8)) {
+          console.log(`             posted by ${String(entry.count).padStart(5)} ×  ${entry.ms.toFixed(1).padStart(7)} ms  ${where}`);
+        }
+      }
+
+      const gpu = main.filter((event) => event.name === 'GPUTask').map((event) => event.dur / 1000);
+      if (gpu.length > 0) {
+        const sorted = [...gpu].sort((a, b) => a - b);
+        const at = (share) => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * share))];
+        console.log(`        trace, the GPU process: ${gpu.length} tasks, p50 ${at(0.5).toFixed(2)} ms, p99 ${at(0.99).toFixed(2)} ms, worst ${sorted[sorted.length - 1].toFixed(1)} ms, ${gpu.filter((one) => one >= 20).length} over 20 ms`);
+      }
     };
 
     const scenario = async (name, action, settleMs = 300) => {
@@ -498,14 +632,75 @@ async function main() {
     }, 500);
 
     /* 12. play the busy project ----------------------------------------------- */
-    await window.evaluate(() => window.__scfStore.getState().setCurrentFrame(240));
+    // PERF_PLAY_FROM: which frame playing starts at. The default is 240 (8 s
+    // at 30 fps), which is inside the first ten seconds of the files - where
+    // a sound stream winds from the head of the file to the playhead.
+    const playFrom = Number(process.env.PERF_PLAY_FROM ?? 240);
+    await window.evaluate((frame) => window.__scfStore.getState().setCurrentFrame(frame), playFrom);
     await window.locator('[data-testid="viewer-timecode"]').click();
     await sleep(500);
+    if (process.env.PERF_NO_PLAYBACK_DECODER === '1') {
+      await window.evaluate(() => { window.__scfNoPlaybackDecoder = true; });
+    }
+    const audioBefore = await window.evaluate(() => ({ ...(window.__scfAudioStats ?? {}) }));
+    /*
+     * Where the long frames fall, in the project rather than on the clock.
+     * A hitch that lands on a clip boundary every time is a different fault
+     * from one that lands anywhere, and the gap on its own cannot tell them
+     * apart.
+     */
+    await window.evaluate(() => {
+      window.__perfWhere = [];
+      let last = performance.now();
+      const step = () => {
+        const now = performance.now();
+        const gap = now - last;
+        last = now;
+        const frame = window.__scfStore.getState().project.currentFrame;
+        // Only while it is playing: an idle page draws when it likes, and
+        // those gaps are not hitches in anything.
+        if (gap > 25 && window.__scfStore.getState().ui.isPlaying) window.__perfWhere.push({ gap: Math.round(gap), frame });
+        window.__perfWhereHandle = requestAnimationFrame(step);
+      };
+      window.__perfWhereHandle = requestAnimationFrame(step);
+    });
+    /*
+     * PERF_PLAY_FULLSCREEN=1 plays with the viewer full screen (Shift+F),
+     * where the timeline is not drawn at all. Same project, same sound, same
+     * decoding - so the difference between the two is what drawing the
+     * timeline costs while the playhead moves.
+     */
+    if (process.env.PERF_PLAY_FULLSCREEN === '1') {
+      await window.keyboard.press('Shift+F');
+      await sleep(600);
+    }
     await scenario('play 6 s', async () => {
       await window.keyboard.press('Space');
       await sleep(6000);
       await window.keyboard.press('Space');
     }, 500);
+    {
+      // What the sound cost: frames decoded, frames fed, and decoders started
+      // again - over six seconds of playing, so the numbers are per six
+      // seconds of sound and can be compared with what the sound needs.
+      const after = await window.evaluate(() => ({ ...(window.__scfAudioStats ?? {}) }));
+      const diff = (key) => (after[key] ?? 0) - (audioBefore[key] ?? 0);
+      console.log(`        the sound: ${diff('decoded')} frames decoded, ${diff('fed')} fed, ${diff('restarts')} decoder restarts`);
+      const said = await window.evaluate(() =>
+        [...document.querySelectorAll('[role="alert"], [role="status"]')].map((one) => (one.textContent ?? '').trim()).filter(Boolean),
+      );
+      if (said.length > 0) console.log(`        it said: ${said.join(' | ').slice(0, 200)}`);
+      const where = await window.evaluate(() => {
+        cancelAnimationFrame(window.__perfWhereHandle);
+        return window.__perfWhere ?? [];
+      });
+      // The clips in this project are 90 frames long, so a boundary is a
+      // multiple of 90: printed beside each hitch rather than left to be
+      // worked out by hand.
+      if (where.length > 0) {
+        console.log(`        the hitches: ${where.map((one) => `${one.gap} ms at frame ${one.frame} (${one.frame % 90} into its clip)`).join("; ")}`);
+      }
+    }
 
     /* 13. a storm of undos and redos ----------------------------------------- */
     await window.locator('[data-testid="viewer-timecode"]').click();
