@@ -140,7 +140,15 @@ export function AnimationPanel(): JSX.Element {
     }
     addAnimationFrom(read.anim, read.frames, picked.name.replace(/.json$/i, ''));
     if (read.skipped > 0) {
-      notify(t('animation.lottieSkipped', { count: read.skipped }), 'warning');
+      // Named, not counted: "two image layers" tells a person what is missing
+      // from the picture in front of them, where "three layers" leaves them
+      // comparing their file with the screen to work it out.
+      const parts = [
+        read.left.images > 0 ? t('animation.lottieLeft.images', { count: read.left.images }) : '',
+        read.left.text > 0 ? t('animation.lottieLeft.text', { count: read.left.text }) : '',
+        read.left.other > 0 ? t('animation.lottieLeft.other', { count: read.left.other }) : '',
+      ].filter(Boolean);
+      notify(t('animation.lottieSkipped', { what: parts.join(', ') }), 'warning');
     }
   };
 

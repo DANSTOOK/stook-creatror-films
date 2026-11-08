@@ -876,6 +876,171 @@ describe('Lottie in, and the round trip', () => {
     expect((read as LottieImport).skipped).toBe(2);
   });
 
+  it('names what it left behind, by kind', () => {
+    const doc = JSON.parse(exported([layerOf([{ at: 0, strokes: [line('a', 0.1)] }])], 12).json);
+    doc.layers.push({ ty: 2, nm: 'a picture' }, { ty: 2, nm: 'another' }, { ty: 5, nm: 'some type' }, { ty: 3, nm: 'a null' });
+    const read = fromLottie(JSON.stringify(doc)) as LottieImport;
+    // A null layer holds nothing by design, so it is not a loss.
+    expect(read.skipped).toBe(3);
+    expect(read.left).toEqual({ images: 2, text: 1, other: 0 });
+  });
+
+  /* The primitives, the transforms and the precomps ---------------------- */
+
+  /** A Lottie document around one shape layer. */
+  const withShapes = (shapes: unknown[], over: Record<string, unknown> = {}) =>
+    JSON.stringify({ w: 200, h: 100, fr: 24, op: 48, layers: [{ ty: 4, nm: 'Shapes', ip: 0, shapes, ...over }] });
+  const read = (json: string): LottieImport => {
+    const out = fromLottie(json);
+    if (typeof out === 'string') throw new Error(`refused: ${out}`);
+    return out;
+  };
+  /** One stroke's points as x,y pairs in fractions of the frame. */
+  const pairs = (stroke: Stroke): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    for (let index = 0; index < stroke.points.length; index += 3) out.push([stroke.points[index], stroke.points[index + 1]]);
+    return out;
+  };
+  const only = (json: string): Stroke => read(json).anim.layers[0].cels[0].strokes[0];
+
+  it('reads a rectangle primitive as the closed rectangle it is, around its centre', () => {
+    // Lottie's `rc` is a CENTRE and a size, not two corners: read as corners
+    // it would land half a shape away from where the file puts it.
+    const stroke = only(withShapes([{ ty: 'rc', p: { a: 0, k: [100, 50] }, s: { a: 0, k: [40, 20] } }]));
+    const corners = pairs(stroke);
+    expect(corners).toHaveLength(5);
+    // 200x100 frame: x 80..120 is 0.4..0.6, y 40..60 is 0.4..0.6.
+    expect(corners[0]).toEqual([0.4, 0.4]);
+    expect(corners[2]).toEqual([0.6, 0.6]);
+    // Closed: back where it began, or the last side is missing.
+    expect(corners[4]).toEqual(corners[0]);
+  });
+
+  it('reads an ellipse primitive as a closed curve of its radii', () => {
+    const stroke = only(withShapes([{ ty: 'el', p: { a: 0, k: [100, 50] }, s: { a: 0, k: [100, 50] } }]));
+    const points = pairs(stroke);
+    expect(points.length).toBeGreaterThan(32);
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    // Radii 50 and 25 of a 200x100 frame: a quarter of the width either side
+    // of the middle, a quarter of the height.
+    expect(Math.min(...xs)).toBeCloseTo(0.25, 2);
+    expect(Math.max(...xs)).toBeCloseTo(0.75, 2);
+    expect(Math.min(...ys)).toBeCloseTo(0.25, 2);
+    expect(Math.max(...ys)).toBeCloseTo(0.75, 2);
+    expect(points[points.length - 1][0]).toBeCloseTo(points[0][0], 5);
+  });
+
+  it('reads a polygon and a star, with the right number of corners', () => {
+    const polygon = only(withShapes([{ ty: 'sr', sy: 2, p: { a: 0, k: [100, 50] }, pt: { a: 0, k: 6 }, or: { a: 0, k: 20 }, r: { a: 0, k: 0 } }]));
+    // Six corners, and back to the first.
+    expect(pairs(polygon)).toHaveLength(7);
+    const star = only(withShapes([{ ty: 'sr', sy: 1, p: { a: 0, k: [100, 50] }, pt: { a: 0, k: 5 }, or: { a: 0, k: 20 }, ir: { a: 0, k: 8 }, r: { a: 0, k: 0 } }]));
+    // A five-pointed star alternates out and in: ten corners.
+    expect(pairs(star)).toHaveLength(11);
+  });
+
+  it('puts a shape where the layer transform puts it, not at the origin', () => {
+    const shapes = [{ ty: 'rc', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [40, 20] } }];
+    // The same rectangle, drawn around the origin, moved to the frame's middle
+    // by its layer. Ignoring this is what used to pile every shape into the
+    // top-left corner.
+    const stroke = only(withShapes(shapes, { ks: { p: { a: 0, k: [100, 50] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 } } }));
+    const corners = pairs(stroke);
+    expect(corners[0]).toEqual([0.4, 0.4]);
+    expect(corners[2]).toEqual([0.6, 0.6]);
+  });
+
+  it('applies a group transform under the layer transform, and scales the line with it', () => {
+    const inner = [
+      { ty: 'rc', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [20, 20] } },
+      { ty: 'st', c: { a: 0, k: [1, 0, 0] }, w: { a: 0, k: 10 }, o: { a: 0, k: 100 } },
+      { ty: 'tr', p: { a: 0, k: [100, 50] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [200, 200] }, r: { a: 0, k: 0 } },
+    ];
+    const stroke = only(withShapes([{ ty: 'gr', it: inner }]));
+    const corners = pairs(stroke);
+    // 20 wide, doubled by the group, around the middle: x 80..120 of 200.
+    expect(corners[0][0]).toBeCloseTo(0.4, 5);
+    expect(corners[2][0]).toBeCloseTo(0.6, 5);
+    // A doubled group doubles the line's weight too: 20 px of a 100-px side.
+    expect(stroke.size).toBeCloseTo(20 / 100, 5);
+    expect(stroke.color).toBe('#ff0000');
+  });
+
+  it('rotates a shape by the layer transform', () => {
+    const shapes = [{ ty: 'sh', ks: { a: 0, k: { v: [[20, 0]], c: false } } }];
+    const stroke = only(
+      withShapes(shapes, { ks: { p: { a: 0, k: [100, 50] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 90 } } }),
+    );
+    // A point 20 to the right, turned a quarter turn, is 20 BELOW the middle:
+    // 100,70 of a 200x100 frame.
+    const [point] = pairs(stroke);
+    expect(point[0]).toBeCloseTo(0.5, 5);
+    expect(point[1]).toBeCloseTo(0.7, 5);
+  });
+
+  it('takes a shape with only a fill, in the fill’s own colour', () => {
+    const stroke = only(
+      withShapes([
+        { ty: 'el', p: { a: 0, k: [100, 50] }, s: { a: 0, k: [40, 40] } },
+        { ty: 'fl', c: { a: 0, k: [0, 0.5019607843, 1] }, o: { a: 0, k: 80 } },
+      ]),
+    );
+    // A filled circle used to come in as a white ring: the shape was there and
+    // the colour was invented.
+    expect(stroke.color).toBe('#0080ff');
+    expect(stroke.opacity).toBeCloseTo(0.8, 2);
+  });
+
+  it('walks into a precomposition and keeps the layer that holds it in place', () => {
+    const json = JSON.stringify({
+      w: 200,
+      h: 100,
+      fr: 24,
+      op: 48,
+      assets: [{ id: 'comp-1', layers: [{ ty: 4, nm: 'Inside', ip: 0, shapes: [{ ty: 'rc', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [40, 20] } }] }] }],
+      layers: [{ ty: 0, nm: 'Holder', refId: 'comp-1', ip: 0, ks: { p: { a: 0, k: [100, 50] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 } } }],
+    });
+    const out = read(json);
+    expect(out.skipped).toBe(0);
+    expect(out.anim.layers).toHaveLength(1);
+    // Named for where it came from, so the structure of the file is not lost.
+    expect(out.anim.layers[0].name).toBe('Holder / Inside');
+    const corners = pairs(out.anim.layers[0].cels[0].strokes[0]);
+    expect(corners[0]).toEqual([0.4, 0.4]);
+    expect(corners[2]).toEqual([0.6, 0.6]);
+  });
+
+  it('does not loop for ever on a composition that holds itself', () => {
+    const json = JSON.stringify({
+      w: 200,
+      h: 100,
+      fr: 24,
+      op: 48,
+      assets: [{ id: 'loop', layers: [{ ty: 0, nm: 'again', refId: 'loop', ip: 0 }, { ty: 4, nm: 'Inside', ip: 0, shapes: [{ ty: 'rc', p: { a: 0, k: [100, 50] }, s: { a: 0, k: [40, 20] } }] }] }],
+      layers: [{ ty: 0, nm: 'Holder', refId: 'loop', ip: 0 }],
+    });
+    const out = read(json);
+    // It stops, and says that something was left: the ring itself.
+    expect(out.anim.layers.length).toBeGreaterThan(0);
+    expect(out.left.other).toBeGreaterThan(0);
+  });
+
+  it('reads a solid layer as a rectangle in its own colour', () => {
+    const json = JSON.stringify({
+      w: 200,
+      h: 100,
+      fr: 24,
+      op: 48,
+      layers: [{ ty: 1, nm: 'Background', ip: 0, sw: 200, sh: 100, sc: '#112233', ks: { p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 } } }],
+    });
+    const out = read(json);
+    const stroke = out.anim.layers[0].cels[0].strokes[0];
+    expect(stroke.color).toBe('#112233');
+    // The whole frame.
+    expect(pairs(stroke)[2]).toEqual([1, 1]);
+  });
+
   it('comes back from its own export with the drawing in the same place', () => {
     const original = anim([layerOf([{ at: 0, strokes: [line('a', 0.15)] }])], 1);
     const made = toLottie(original, { durationFrames: 24, name: 'Anim' }, 1920, 1080, 24);
