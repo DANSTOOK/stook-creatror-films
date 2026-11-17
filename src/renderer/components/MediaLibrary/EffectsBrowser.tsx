@@ -13,6 +13,7 @@ import {
   Move,
   Play,
   Repeat,
+  Snowflake,
   Sparkles,
   Waves,
   ZoomIn,
@@ -68,6 +69,7 @@ const CATEGORY_ICON: Record<EffectGroup, ComponentType<LucideProps>> = {
   glitch: Tv,
   stylize: Aperture,
   film: Sun,
+  overlay: Snowflake,
 };
 
 /** The groups of each family, in the order the panel shows them. */

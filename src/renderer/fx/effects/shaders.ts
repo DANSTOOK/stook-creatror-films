@@ -559,6 +559,285 @@ float scf_hash(vec2 p) {
 }
 `;
 
+/* This app's own: overlays ----------------------------------------------------------
+ *
+ * Things that fall, drift or twinkle IN FRONT of the picture - snow, rain,
+ * confetti, bokeh, sparkles, old-film dust. In other editors each of these is
+ * a video file you lay on a track above and set to Screen; here they are
+ * shaders, which is why they cost no download, no decode and no disk, work at
+ * any size including 4K, and follow the clip when it is trimmed or moved.
+ *
+ * All six are built the same way, and it is worth saying once. The frame is
+ * cut into a grid of cells; each cell holds one particle, placed and timed by
+ * a hash of the cell's own coordinates, so every particle is different and
+ * every one is the same on every machine and in every render. Falling is the
+ * cell's contents moving and wrapping round, which is why there is no state
+ * between frames - and why scrubbing backwards shows exactly what playing
+ * forwards showed.
+ *
+ * They ADD light rather than replace it (screen: 1 - (1-a)(1-b)), so what is
+ * underneath still reads through them, which is the whole point of an
+ * overlay. Confetti is the exception and has to be: paper is opaque, and
+ * confetti you can see the picture through looks like a stain.
+ */
+
+/** One cell of a particle grid: where in the cell the particle sits, and its phase. */
+const CELL = `
+vec3 scf_cell(vec2 cell) {
+    return vec3(scf_hash(cell), scf_hash(cell + 17.3), scf_hash(cell - 5.1));
+}
+`;
+
+const SNOW = shader(
+  `
+uniform float amount;
+uniform float size;
+uniform float speed;
+uniform float wind;
+uniform float time;
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    float aspect = u_resolution.x / u_resolution.y;
+    vec2 uv = vec2(v_texCoord.x * aspect, v_texCoord.y);
+    float light = 0.0;
+    // Three sheets at different depths: near flakes bigger and quicker, far
+    // ones small and slow. That is what reads as depth rather than as noise.
+    for (int layer = 0; layer < 3; layer++) {
+        float depth = 0.55 + float(layer) * 0.35;
+        float columns = max(2.0, floor(14.0 * depth * (0.6 + amount)));
+        vec2 grid = vec2(columns, columns / aspect);
+        vec2 at = uv * grid;
+        at.y += time * speed * depth * 0.6;
+        at.x += sin(time * 0.6 + float(layer)) * wind * depth;
+        vec2 cell = floor(at);
+        vec3 r = scf_cell(cell + float(layer) * 31.0);
+        if (r.z > amount) continue;
+        vec2 middle = fract(at) - vec2(0.35 + r.x * 0.3, 0.35 + r.y * 0.3);
+        float radius = max(0.02, size * 0.5);
+        float flake = exp(-dot(middle, middle) / (radius * radius));
+        light += flake * (0.35 + 0.65 * depth);
+    }
+    vec3 snow = vec3(clamp(light, 0.0, 1.0));
+    fragColor = vec4(1.0 - (1.0 - color.rgb) * (1.0 - snow), color.a);
+}`,
+  HASH + CELL,
+);
+
+const RAIN = shader(
+  `
+uniform float amount;
+uniform float speed;
+uniform float angle;
+uniform float streakLength;
+uniform float time;
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    float aspect = u_resolution.x / u_resolution.y;
+    vec2 uv = vec2(v_texCoord.x * aspect, v_texCoord.y);
+    // The whole frame is turned, so the streaks fall at an angle without each
+    // one having to be drawn at one.
+    float a = radians(angle);
+    mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
+    vec2 middleOfFrame = vec2(aspect * 0.5, 0.5);
+    vec2 rotated = turn * (uv - middleOfFrame) + middleOfFrame;
+    float light = 0.0;
+    for (int layer = 0; layer < 2; layer++) {
+        float depth = 0.7 + float(layer) * 0.5;
+        vec2 grid = vec2(max(4.0, floor(26.0 * (0.5 + amount))), 9.0);
+        vec2 at = rotated * grid;
+        at.y += time * speed * depth * 2.2;
+        vec2 cell = floor(at);
+        vec3 r = scf_cell(cell + float(layer) * 53.0);
+        if (r.z > amount) continue;
+        vec2 inside = fract(at);
+        float across = (inside.x - (0.2 + r.x * 0.6)) * 40.0;
+        float along = (inside.y - 0.5) / max(0.05, streakLength);
+        light += exp(-across * across) * exp(-along * along * 2.0) * (0.25 + 0.3 * depth);
+    }
+    vec3 rain = vec3(0.82, 0.88, 1.0) * clamp(light, 0.0, 1.0);
+    fragColor = vec4(1.0 - (1.0 - color.rgb) * (1.0 - rain), color.a);
+}`,
+  HASH + CELL,
+);
+
+const CONFETTI = shader(
+  `
+uniform float amount;
+uniform float size;
+uniform float speed;
+uniform float time;
+vec3 scf_confettiColour(float h) {
+    return 0.5 + 0.5 * cos(6.2831853 * (h + vec3(0.0, 0.33, 0.67)));
+}
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    float aspect = u_resolution.x / u_resolution.y;
+    vec2 uv = vec2(v_texCoord.x * aspect, v_texCoord.y);
+    vec3 light = vec3(0.0);
+    float cover = 0.0;
+    for (int layer = 0; layer < 2; layer++) {
+        float depth = 0.7 + float(layer) * 0.45;
+        float columns = max(3.0, floor(12.0 * (0.5 + amount)));
+        vec2 grid = vec2(columns, columns / aspect);
+        vec2 at = uv * grid;
+        at.y += time * speed * depth * 0.5;
+        // Falling paper slips sideways as it goes, and not all at once.
+        at.x += sin(time * 1.3 * depth + at.y * 0.7) * 0.25;
+        vec2 cell = floor(at);
+        vec3 r = scf_cell(cell + float(layer) * 11.0);
+        if (r.z > amount) continue;
+        vec2 middle = fract(at) - vec2(0.3 + r.x * 0.4, 0.3 + r.y * 0.4);
+        // A rectangle that tumbles: its width breathes with time, which is a
+        // flat piece of paper turning over, seen from the front.
+        float spin = abs(cos(time * (2.0 + r.y * 3.0) * depth + r.x * 6.28));
+        vec2 halfSize = vec2(size * 0.5 * (0.25 + spin), size * 0.7) * depth;
+        vec2 edge = abs(middle) - halfSize;
+        float piece = 1.0 - smoothstep(0.0, 0.03, max(edge.x, edge.y));
+        light += scf_confettiColour(r.x) * piece;
+        cover += piece;
+    }
+    // Paper hides what is behind it rather than lighting it up.
+    fragColor = vec4(mix(color.rgb, clamp(light, 0.0, 1.0), clamp(cover, 0.0, 1.0)), color.a);
+}`,
+  HASH + CELL,
+);
+
+const BOKEH = shader(
+  `
+uniform float amount;
+uniform float size;
+uniform float speed;
+uniform float hue;
+uniform float time;
+vec3 scf_bokehColour(float h) {
+    return 0.6 + 0.4 * cos(6.2831853 * (h + vec3(0.0, -0.3333333, 0.3333333)));
+}
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    float aspect = u_resolution.x / u_resolution.y;
+    vec2 uv = vec2(v_texCoord.x * aspect, v_texCoord.y);
+    vec3 light = vec3(0.0);
+    for (int layer = 0; layer < 3; layer++) {
+        float depth = 0.5 + float(layer) * 0.4;
+        float columns = max(2.0, floor(7.0 * (0.5 + amount)));
+        vec2 grid = vec2(columns, columns / aspect);
+        vec2 at = uv * grid;
+        // Drifting upwards, the way dust in a sunbeam does.
+        at.y -= time * speed * depth * 0.12;
+        at.x += sin(time * 0.3 * depth + float(layer) * 2.1) * 0.15;
+        vec2 cell = floor(at);
+        vec3 r = scf_cell(cell + float(layer) * 7.0);
+        if (r.z > amount) continue;
+        vec2 middle = fract(at) - vec2(0.25 + r.x * 0.5, 0.25 + r.y * 0.5);
+        float radius = max(0.02, size * (0.5 + 0.5 * (1.0 - depth)));
+        float d = length(middle) / radius;
+        // A lens circle: a bright rim with a softer middle, nothing outside.
+        float disc = smoothstep(1.0, 0.75, d);
+        float rim = smoothstep(0.55, 0.95, d) * smoothstep(1.0, 0.9, d);
+        light += scf_bokehColour(hue + r.x * 0.1) * (disc * 0.35 + rim * 0.5) * (0.4 + 0.6 * (1.0 - depth));
+    }
+    fragColor = vec4(1.0 - (1.0 - color.rgb) * (1.0 - clamp(light, 0.0, 1.0)), color.a);
+}`,
+  HASH + CELL,
+);
+
+const SPARKLE = shader(
+  `
+uniform float amount;
+uniform float size;
+uniform float speed;
+uniform float time;
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    float aspect = u_resolution.x / u_resolution.y;
+    vec2 uv = vec2(v_texCoord.x * aspect, v_texCoord.y);
+    float light = 0.0;
+    for (int layer = 0; layer < 2; layer++) {
+        float columns = max(3.0, floor(10.0 * (0.5 + amount)));
+        vec2 grid = vec2(columns, columns / aspect) * (1.0 + float(layer) * 0.7);
+        vec2 at = uv * grid;
+        vec2 cell = floor(at);
+        vec3 r = scf_cell(cell + float(layer) * 23.0);
+        if (r.z > amount) continue;
+        // Each glint has its own moment and its own beat, so they twinkle
+        // apart from one another instead of blinking together. The curve is
+        // squared rather than cubed: cubed, so few were lit at any instant
+        // that the effect was hard to see at all when applied.
+        float phase = fract(time * speed * (0.25 + r.y * 0.4) + r.x);
+        float on = pow(max(0.0, sin(phase * 3.14159265)), 2.0);
+        vec2 middle = (fract(at) - vec2(0.3 + r.x * 0.4, 0.3 + r.y * 0.4)) / max(0.05, size);
+        // A four-pointed star: two crossed needles, brightest where they meet.
+        float across = exp(-abs(middle.x) * 9.0) * exp(-middle.y * middle.y * 90.0);
+        float down = exp(-abs(middle.y) * 9.0) * exp(-middle.x * middle.x * 90.0);
+        float core = exp(-dot(middle, middle) * 60.0);
+        light += (across + down + core * 1.5) * on;
+    }
+    vec3 glint = vec3(1.0, 0.98, 0.9) * clamp(light, 0.0, 1.0);
+    fragColor = vec4(1.0 - (1.0 - color.rgb) * (1.0 - glint), color.a);
+}`,
+  HASH + CELL,
+);
+
+const FILM_DUST = shader(
+  `
+uniform float amount;
+uniform float scratches;
+uniform float rate;
+uniform float time;
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    // Everything here changes on the PROJECTOR's beat, not the screen's: film
+    // dust jumps from frame to frame, and a speck that slides smoothly across
+    // the picture is the one thing that never looks like film.
+    float frame = floor(time * max(1.0, rate));
+    vec2 uv = v_texCoord;
+    float dark = 0.0;
+    float light = 0.0;
+    // Specks: a grid of cells, a quarter of them holding one at the default.
+    // Sparser than this and the effect was invisible on a still frame, which
+    // is how it is first met - as a tile in the Effects list.
+    vec2 grid = vec2(56.0, 32.0);
+    vec2 at = uv * grid;
+    vec2 cell = floor(at);
+    vec3 r = scf_cell(cell + frame * 1.7);
+    if (r.z < amount * 0.5) {
+        vec2 middle = fract(at) - vec2(r.x, r.y);
+        float speck = exp(-dot(middle, middle) * 300.0);
+        // Some specks are dirt on the print (dark), some are holes (light).
+        if (r.x > 0.5) {
+            dark += speck;
+        } else {
+            light += speck * 0.7;
+        }
+    }
+    // A scratch stays for a few frames and then moves on, as one does.
+    //
+    // There is always one faint scratch while this is on, and sometimes a
+    // second, stronger one. Always: a worn print has a line down it, and a
+    // speck of dust is a fraction of a frame wide - on a small picture, the
+    // Effects tile for instance, it falls below a pixel and the effect looks
+    // as if it did nothing at all. A line runs the whole height and reads at
+    // any size.
+    float held = floor(frame / 3.0);
+    float line = scf_hash(vec2(held, 9.0));
+    float width = 0.0012 + scf_hash(vec2(held, 4.0)) * 0.002;
+    float showing = max(0.35, step(1.0 - scratches, scf_hash(vec2(held, 1.0)))) * step(0.001, scratches);
+    float across = (uv.x - line) / width;
+    float scratch = exp(-across * across) * showing;
+    light += scratch * 0.5;
+    dark += scratch * 0.2 * step(0.5, scf_hash(vec2(held, 7.0)));
+    // And the thing that says "film" before any speck does: the exposure
+    // breathing from frame to frame, because no two frames of a print are
+    // lit exactly alike. It is small - a few per cent - and it is everywhere,
+    // which is why dust alone never looked like film.
+    float flicker = 1.0 + (scf_hash(vec2(frame, 2.0)) - 0.5) * 0.12 * amount;
+    vec3 result = color.rgb * flicker * (1.0 - clamp(dark, 0.0, 1.0) * 0.9);
+    result = 1.0 - (1.0 - result) * (1.0 - clamp(light, 0.0, 1.0));
+    fragColor = vec4(clamp(result, 0.0, 1.0), color.a);
+}`,
+  HASH + CELL,
+);
+
 /* This app's own: camera ------------------------------------------------------------ */
 
 /**
@@ -1109,6 +1388,43 @@ export const EFFECT_PASSES: Record<string, readonly EffectPass[]> = {
         const phase = fract(c.seconds * v.rate);
         return { flash: v.intensity * Math.max(0, 1 - phase * 5), tint: [1, 1, 1] };
       },
+    },
+  ],
+  /* Overlays: things in front of the picture */
+  snow: [
+    {
+      source: SNOW,
+      uniforms: (v, c) => ({ amount: v.amount, size: v.size, speed: v.speed, wind: v.wind, time: c.seconds }),
+    },
+  ],
+  rain: [
+    {
+      source: RAIN,
+      uniforms: (v, c) => ({ amount: v.amount, speed: v.speed, angle: v.angle, streakLength: v.streakLength, time: c.seconds }),
+    },
+  ],
+  confetti: [
+    {
+      source: CONFETTI,
+      uniforms: (v, c) => ({ amount: v.amount, size: v.size, speed: v.speed, time: c.seconds }),
+    },
+  ],
+  bokeh: [
+    {
+      source: BOKEH,
+      uniforms: (v, c) => ({ amount: v.amount, size: v.size, speed: v.speed, hue: v.hue / 360, time: c.seconds }),
+    },
+  ],
+  sparkle: [
+    {
+      source: SPARKLE,
+      uniforms: (v, c) => ({ amount: v.amount, size: v.size, speed: v.speed, time: c.seconds }),
+    },
+  ],
+  filmDust: [
+    {
+      source: FILM_DUST,
+      uniforms: (v, c) => ({ amount: v.amount, scratches: v.scratches, rate: v.rate, time: c.seconds }),
     },
   ],
   /* Stylize */

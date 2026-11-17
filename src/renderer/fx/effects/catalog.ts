@@ -22,9 +22,9 @@ import { evaluateNumber } from '@renderer/engine/KeyframeEvaluator';
  * and the smaller viewer.
  */
 
-export type EffectCategory = 'camera' | 'color' | 'blur' | 'distort' | 'glitch' | 'stylize' | 'film';
+export type EffectCategory = 'camera' | 'color' | 'blur' | 'distort' | 'glitch' | 'stylize' | 'film' | 'overlay';
 
-export const EFFECT_CATEGORIES: readonly EffectCategory[] = ['camera', 'color', 'blur', 'distort', 'glitch', 'stylize', 'film'];
+export const EFFECT_CATEGORIES: readonly EffectCategory[] = ['camera', 'color', 'blur', 'distort', 'glitch', 'stylize', 'film', 'overlay'];
 
 /**
  * The two kinds the Effects panel keeps apart, each in its own colour: what
@@ -309,6 +309,83 @@ export const EFFECTS: readonly EffectDef[] = [
     animated: true,
     params: [p('amount', 'fxp.amount', 0.3, 0, 1, 0.01, 'percent'), p('size', 'fxp.grainSize', 1.5, 0.5, 6, 0.1, 'px'), p('color', 'fxp.colorGrain', 0, 0, 1, 1, 'toggle')],
   },
+  /* Overlays: snow, rain, confetti and the rest, in front of the picture --------- */
+  {
+    type: 'snow',
+    category: 'overlay',
+    origin: 'scf',
+    cost: 'light',
+    animated: true,
+    params: [
+      p('amount', 'fxp.amount', 0.5, 0.05, 1, 0.01, 'percent'),
+      p('size', 'fxp.size', 0.08, 0.02, 0.3, 0.01, 'percent'),
+      p('speed', 'fxp.speed', 0.5, 0, 3, 0.05, 'plain'),
+      p('wind', 'fxp.wind', 0.3, -1.5, 1.5, 0.05, 'plain'),
+    ],
+  },
+  {
+    type: 'rain',
+    category: 'overlay',
+    origin: 'scf',
+    cost: 'light',
+    animated: true,
+    params: [
+      p('amount', 'fxp.amount', 0.5, 0.05, 1, 0.01, 'percent'),
+      p('speed', 'fxp.speed', 1, 0.1, 4, 0.05, 'plain'),
+      p('angle', 'fxp.angle', 12, -45, 45, 1, 'degrees'),
+      p('streakLength', 'fxp.streakLength', 0.35, 0.05, 1, 0.01, 'percent'),
+    ],
+  },
+  {
+    type: 'confetti',
+    category: 'overlay',
+    origin: 'scf',
+    cost: 'light',
+    animated: true,
+    params: [
+      p('amount', 'fxp.amount', 0.45, 0.05, 1, 0.01, 'percent'),
+      p('size', 'fxp.size', 0.1, 0.03, 0.3, 0.01, 'percent'),
+      p('speed', 'fxp.speed', 0.8, 0.1, 3, 0.05, 'plain'),
+    ],
+  },
+  {
+    type: 'bokeh',
+    category: 'overlay',
+    origin: 'scf',
+    cost: 'light',
+    animated: true,
+    params: [
+      p('amount', 'fxp.amount', 0.4, 0.05, 1, 0.01, 'percent'),
+      p('size', 'fxp.size', 0.2, 0.05, 0.6, 0.01, 'percent'),
+      p('speed', 'fxp.speed', 0.6, 0, 3, 0.05, 'plain'),
+      p('hue', 'fxp.hue', 40, 0, 360, 1, 'degrees'),
+    ],
+  },
+  {
+    type: 'sparkle',
+    category: 'overlay',
+    origin: 'scf',
+    cost: 'light',
+    animated: true,
+    params: [
+      p('amount', 'fxp.amount', 0.6, 0.05, 1, 0.01, 'percent'),
+      p('size', 'fxp.size', 0.4, 0.1, 0.8, 0.01, 'percent'),
+      p('speed', 'fxp.speed', 1, 0.1, 4, 0.05, 'plain'),
+    ],
+  },
+  {
+    type: 'filmDust',
+    category: 'overlay',
+    origin: 'scf',
+    cost: 'light',
+    animated: true,
+    params: [
+      p('amount', 'fxp.amount', 0.5, 0.05, 1, 0.01, 'percent'),
+      p('scratches', 'fxp.scratches', 0.5, 0, 1, 0.01, 'percent'),
+      p('rate', 'fxp.changesPerSecond', 12, 1, 24, 1, 'plain'),
+    ],
+  },
+
   {
     type: 'lightLeak',
     category: 'film',

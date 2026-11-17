@@ -65,6 +65,19 @@ export const GLFX_MIT = `Copyright (C) 2011 by Evan Wallace
 
 ${MIT_BODY}`;
 
+/**
+ * Tone.js: the four sound effects on a clip that are real signal work - the
+ * pitch shifter, the chorus, the feedback delay and the Freeverb
+ * (renderer/audio/clipFx.ts). MIT, so the notice travels with the app.
+ */
+export const TONE_URL = 'https://github.com/Tonejs/Tone.js';
+
+export const TONE_MIT = `Tone.js
+
+Copyright (c) 2014-2024 Yotam Mann
+
+${MIT_BODY}`;
+
 export const PAGE_CURL_BSD = `Copyright (c) 2010 Hewlett-Packard Development Company, L.P. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without

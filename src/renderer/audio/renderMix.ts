@@ -17,6 +17,7 @@ function heard(project: ProjectState, assets: readonly MediaAsset[]): ProjectSta
 }
 import { duckOffline } from './DynamicDucking';
 import { AudioStream } from './AudioStream';
+import { buildAudioFxChain } from './clipFx';
 
 /**
  * Offline render of the timeline's audio for export.
@@ -251,7 +252,16 @@ async function renderClips(
     gain.connect(low);
     low.connect(mid);
     mid.connect(high);
-    high.connect(panner);
+    // The clip's sound effects, in the same place the live engine puts them:
+    // after the EQ, before the pan. One builder for both, so the export
+    // cannot drift away from what was heard (renderer/audio/clipFx).
+    const fx = buildAudioFxChain(context, clip.audioFx);
+    if (fx) {
+      high.connect(fx.input);
+      fx.output.connect(panner);
+    } else {
+      high.connect(panner);
+    }
     panner.connect(stripFor(track));
 
     source.start(when, startOffset, wanted);

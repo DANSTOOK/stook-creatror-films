@@ -12,6 +12,7 @@ import { hasNativeBridge } from '@renderer/media/importMedia';
 import { fitScale } from '@renderer/media/fitToFrame';
 import { dbLabel, panLabel, signedDb } from '@renderer/audio/levels';
 import { ContextMenu, useContextMenu } from '@renderer/components/ContextMenu';
+import { AudioFxStack } from './AudioFxStack';
 import { tip } from '@renderer/components/Tooltip/Tooltip';
 import { useT, type MessageKey } from '@renderer/i18n';
 import { useIndicator } from '@renderer/motion/useIndicator';
@@ -824,6 +825,11 @@ export function Inspector(): JSX.Element {
           </button>
         </div>
       )}
+      {/* What this clip's sound is put through: a high voice, a robot, a
+          telephone, an echo (renderer/audio/clipFx). */}
+      <Section {...sectionProps('audioFx')} title={t('inspector.audioFx')} onReset={clip.audioFx?.length ? () => updateClip(clip.id, { audioFx: [] }) : undefined}>
+        <AudioFxStack clip={clip} />
+      </Section>
       {audioOnly && (
         <Section {...sectionProps('eq')} title={t('inspector.equalizer')} onReset={() => updateClip(clip.id, { eq: { low: 0, mid: 0, high: 0 } }, `eq:${clip.id}`)}>
           <SliderRow label={t('inspector.eqLow')} value={eq.low} min={-24} max={24} step={0.5} format={signedDb} onChange={(low) => setEq({ low })} />

@@ -35,6 +35,7 @@ import { normalizeCaption, normalizeCaptionSettings } from '@renderer/captions/n
 import { normalizeAnimation } from '@renderer/animation/model';
 import { normalizeGlossary } from '@renderer/captions/glossary';
 import { normalizeEffects } from '@renderer/fx/effects/catalog';
+import { sanitiseAudioFx } from '@renderer/audio/clipFx';
 
 /** What a project runs at when nothing better is known. */
 const DEFAULT_FPS = 30;
@@ -429,6 +430,20 @@ function normalizedEffectsOrNone(raw: unknown): Clip['effects'] {
   return effects.length > 0 ? effects : undefined;
 }
 
+/**
+ * A clip's SOUND effects as read from a file, or undefined for none.
+ *
+ * Each is checked against this build's catalogue: one it does not know is
+ * dropped rather than carried into the mix, where it would be a node nobody
+ * can build. Settings are held to their range, so a hand-edited file cannot
+ * ask for a delay of an hour.
+ */
+function normalizedAudioFxOrNone(raw: unknown): Clip['audioFx'] {
+  if (!Array.isArray(raw)) return undefined;
+  const fx = raw.map((one) => sanitiseAudioFx(one)).filter((one): one is NonNullable<ReturnType<typeof sanitiseAudioFx>> => one !== null);
+  return fx.length > 0 ? fx : undefined;
+}
+
 export function normalizeProject(project: ProjectState): ProjectState {
   const normalized = withGlossary(withParkedCaptions(withTransitions(normalizeClipsAndTracks(project), project.transitions), project.parkedCaptions), project.glossary);
   // Only a true in the file counts: anything else is a frame that was not chosen.
@@ -578,6 +593,7 @@ function normalizeClipsAndTracks(project: ProjectState): ProjectState {
             // The effect stack: written plainly, so a clip with none carries
             // no field, and an effect from a later version is dropped.
             effects: normalizedEffectsOrNone(clip.effects),
+            audioFx: normalizedAudioFxOrNone((clip as { audioFx?: unknown }).audioFx),
             // The move and animations as chosen: kept only in a shape this build can read.
             fx: normalizeClipFx(clip.fx),
             // A ramp this build knows, or none.

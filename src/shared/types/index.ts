@@ -171,6 +171,23 @@ export interface PixelArtConfig {
  * stack runs top to bottom, after the grade and its LUT and before the mask
  * and pixel art.
  */
+/**
+ * One effect on a clip's SOUND: a high voice, a robot, a telephone, an echo.
+ *
+ * The same shape as a picture effect (ClipEffect) and deliberately so, but a
+ * separate list: these are built as Web Audio nodes in the mix
+ * (renderer/audio/clipFx.ts), not as shader passes, and nothing good comes of
+ * one list that two different engines have to pick through.
+ */
+export interface ClipAudioFx {
+  id: string;
+  /** Which effect; one this build does not know is dropped when the project opens. */
+  type: string;
+  enabled: boolean;
+  /** Every setting, by name, as a number. */
+  params: Record<string, number>;
+}
+
 export interface ClipEffect {
   id: string;
   /** Which effect; one this build does not know is dropped when the project opens. */
@@ -746,6 +763,13 @@ export interface Clip {
   panKeyframes?: Keyframe<number>[];
   /** Per-clip corrective EQ, applied before the track strip. */
   eq: EqSettings;
+  /**
+   * What the clip's sound is put through, in order, after the EQ and before
+   * the pan: a high voice, a robot, a telephone, distortion, an echo, a room
+   * (renderer/audio/clipFx.ts). Absent means none, which is what every clip
+   * saved before these existed means.
+   */
+  audioFx?: ClipAudioFx[];
   /**
    * Playback speed, 1 being the footage's own. Absent on clips saved before
    * retiming existed, which means the same thing.

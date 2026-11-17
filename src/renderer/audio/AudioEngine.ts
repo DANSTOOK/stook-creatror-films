@@ -1,6 +1,7 @@
-import type { AudioBus, Clip, EqSettings, ProjectState, Track } from '@shared/types';
+import type { AudioBus, Clip, ClipAudioFx, EqSettings, ProjectState, Track } from '@shared/types';
 import { clamp } from '@shared/utils/math';
 import { clipGain, clipSounds, hasSoloedTrack, panPosition, trackGain } from './mixRouting';
+import { buildAudioFxChain, type BuiltChain } from './clipFx';
 import { speedOf } from '@renderer/timing/clipSpeed';
 import { applyFadeEnvelope } from './fadeEnvelope';
 import { envelopeSignature, hasPanEnvelope, hasVolumeEnvelope, panPoints, scheduleEnvelope } from './audioEnvelope';
@@ -167,6 +168,8 @@ interface ClipStrip {
   low: BiquadFilterNode;
   mid: BiquadFilterNode;
   high: BiquadFilterNode;
+  /** The clip's sound effects, between the EQ and the pan; absent when it has none. */
+  fx?: BuiltChain;
   buffer?: AudioBuffer;
   /**
    * The time round the loop a scheduled strip plays (0 the first). Absent on
@@ -410,7 +413,7 @@ export class AudioEngine {
     return strip;
   }
 
-  private createStrip(bus: AudioNode, trackId: string, clipId: string, buffer?: AudioBuffer): ClipStrip {
+  private createStrip(bus: AudioNode, trackId: string, clipId: string, buffer?: AudioBuffer, audioFx?: readonly ClipAudioFx[]): ClipStrip {
     const { context } = this;
 
     const guard = context.createGain();
@@ -437,10 +440,19 @@ export class AudioEngine {
     gain.connect(low);
     low.connect(mid);
     mid.connect(high);
-    high.connect(panner);
+    // The clip's own sound effects sit here, after the corrective EQ and
+    // before the pan - the same place the export puts them, which is what
+    // makes the export sound like the playback.
+    const fx = buildAudioFxChain(context, audioFx) ?? undefined;
+    if (fx) {
+      high.connect(fx.input);
+      fx.output.connect(panner);
+    } else {
+      high.connect(panner);
+    }
     panner.connect(bus);
 
-    return { clipId, trackId, sources: [], guard, fedUntil: -Infinity, guardOutAt: null, edge, gain, panner, low, mid, high, buffer };
+    return { clipId, trackId, sources: [], guard, fedUntil: -Infinity, guardOutAt: null, edge, gain, panner, low, mid, high, fx, buffer };
   }
 
   /**
@@ -517,7 +529,7 @@ export class AudioEngine {
     if (existing) return existing;
 
     const trackStrip = this.ensureTrackStrip(track, anySolo);
-    const strip = this.createStrip(trackStrip.gain, track.id, clip.id);
+    const strip = this.createStrip(trackStrip.gain, track.id, clip.id, undefined, clip.audioFx);
     strip.pass = pass;
     strip.gain.gain.value = clipGain(clip);
     strip.panner.pan.value = panPosition(clip.pan);
@@ -542,6 +554,8 @@ export class AudioEngine {
       strip.low.disconnect();
       strip.mid.disconnect();
       strip.high.disconnect();
+      strip.fx?.output.disconnect();
+      strip.fx?.dispose();
       strip.panner.disconnect();
       this.strips.delete(key);
       this.fadedClips.delete(key);
