@@ -1017,6 +1017,8 @@ export const es: Messages = {
   'live.menu': 'Directo (emitir)…',
   'live.onAir': 'EN DIRECTO',
   'live.backToEditor': 'Volver al editor',
+  'live.leaveWhileLive': 'Salir (estás emitiendo)',
+  'live.leaveConfirm': 'Pulsa otra vez para cortar y salir',
   'live.scenes': 'Escenas',
   'live.addScene': 'Añadir escena',
   'live.sceneName': 'Escena {count}',

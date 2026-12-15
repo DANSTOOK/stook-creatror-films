@@ -1018,6 +1018,8 @@ export const en = {
   'live.menu': 'Live (stream)…',
   'live.onAir': 'ON AIR',
   'live.backToEditor': 'Back to the editor',
+  'live.leaveWhileLive': 'Leave (you are on air)',
+  'live.leaveConfirm': 'Press again to end it and leave',
   'live.scenes': 'Scenes',
   'live.addScene': 'Add a scene',
   'live.sceneName': 'Scene {count}',

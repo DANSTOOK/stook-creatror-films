@@ -50,6 +50,13 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
   const [engine, setEngine] = useState<EngineStatus>({ drawn: 0, frames: 0, failed: new Map() });
   const [sources, setSources] = useState<Array<{ id: string; name: string; kind: 'screen' | 'window' }>>([]);
   const [picking, setPicking] = useState<null | 'screen' | 'window'>(null);
+  /**
+   * Leaving while on air ends the broadcast, because the workspace owns the
+   * captures and lets them go when it closes. So it is asked for twice: the
+   * first press says what will happen, the second does it. Nobody should be
+   * able to end a broadcast by clicking the wrong thing once.
+   */
+  const [leaving, setLeaving] = useState(false);
 
   // One engine for as long as the workspace is open.
   useEffect(() => {
@@ -110,9 +117,25 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
           </span>
         )}
         <span className="flex-1" />
-        <button type="button" data-testid="live-close" className="tool-button h-7 px-2" onClick={onClose}>
+        <button
+          type="button"
+          data-testid="live-close"
+          className={`tool-button h-7 px-2 ${leaving ? 'bg-red-600/20 text-red-200 ring-1 ring-red-500' : ''}`}
+          onClick={() => {
+            if (!live) {
+              onClose();
+              return;
+            }
+            if (!leaving) {
+              setLeaving(true);
+              return;
+            }
+            void engineRef.current?.stopSending().finally(onClose);
+          }}
+          onBlur={() => setLeaving(false)}
+        >
           <X size={13} />
-          {t('live.backToEditor')}
+          {live ? (leaving ? t('live.leaveConfirm') : t('live.leaveWhileLive')) : t('live.backToEditor')}
         </button>
       </header>
 
