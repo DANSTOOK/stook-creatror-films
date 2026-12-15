@@ -4,7 +4,24 @@ import { useT } from '@renderer/i18n';
 import { notify } from '@renderer/notifications/notifications';
 import { errorText } from '@renderer/errorText';
 import { LiveEngine, type EngineStatus } from './engine';
-import { PLACEMENTS, isPicture, isSound, type Placement, type SourceKind } from './model';
+import {
+  PLACEMENTS,
+  TRANSITION_MAX_MS,
+  TRANSITION_MIN_MS,
+  contentBox,
+  drawOrder,
+  isPicture,
+  isSound,
+  meterShare,
+  movedRect,
+  rectOf,
+  resizedRect,
+  type LiveSource,
+  type Placement,
+  type Rect,
+  type SourceKind,
+  type TransitionKind,
+} from './model';
 import { activeScene, useLiveStore } from './useLiveStore';
 
 /**
@@ -21,7 +38,9 @@ import { activeScene, useLiveStore } from './useLiveStore';
  * version - and the panel does not hint at them either. What it does, it
  * does completely: capture screens, windows and the camera, arrange them,
  * mix the sound, and send the result to any service that takes RTMP, RTMPS
- * or SRT, keeping a copy on disk if asked.
+ * or SRT, keeping a copy on disk if asked - and, since this second pass:
+ * fade from one scene to the next, drag the sources where they go, and watch
+ * each sound on its own meter.
  */
 
 const KIND_ICON: Record<SourceKind, typeof Camera> = {
@@ -57,26 +76,97 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
    * able to end a broadcast by clicking the wrong thing once.
    */
   const [leaving, setLeaving] = useState(false);
+  /** Where the programme really is inside its panel, the black bars taken off. */
+  const [box, setBox] = useState<Rect>({ x: 0, y: 0, width: 0, height: 0 });
+  const [held, setHeld] = useState<string | null>(null);
+  const holding = useRef<null | { id: string; mode: 'move' | 'size'; x: number; y: number; rect: Rect }>(null);
+  /** The meter bars, written to directly: a level is not worth a re-render. */
+  const meterRefs = useRef(new Map<string, HTMLDivElement>());
+  const masterRef = useRef<HTMLDivElement | null>(null);
 
   // One engine for as long as the workspace is open.
   useEffect(() => {
     const made = new LiveEngine(state.settings.width, state.settings.height);
     made.watch(setEngine);
     engineRef.current = made;
+    // The live test asks the engine what its sound side is made of; see
+    // LiveEngine.audioState.
+    (window as unknown as { __scfLive?: LiveEngine }).__scfLive = made;
     previewRef.current?.appendChild(made.surface);
     made.surface.className = 'h-full w-full object-contain';
     return () => {
       void made.close();
       engineRef.current = null;
+      delete (window as unknown as { __scfLive?: LiveEngine }).__scfLive;
     };
     // Built once: changing the size while live would restart every capture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Whatever the scenes need, opened; whichever is active, shown.
+  // The frame inside the panel, measured and re-measured as it changes.
+  useEffect(() => {
+    const panel = previewRef.current;
+    if (!panel) return undefined;
+    const measure = (): void => {
+      // The canvas sits inside the panel's padding, which is what inset-2 is.
+      const width = panel.clientWidth - 16;
+      const height = panel.clientHeight - 16;
+      setBox(contentBox(width, height, state.settings.width, state.settings.height));
+    };
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(panel);
+    return () => watcher.disconnect();
+  }, [state.settings.width, state.settings.height]);
+
+  // How scenes give way to each other.
+  useEffect(() => {
+    engineRef.current?.setTransition(state.transition, state.transitionMs);
+  }, [state.transition, state.transitionMs]);
+
+  /**
+   * The meters, read ten times a second.
+   *
+   * Not every frame: a meter that moves at 10 Hz reads the same to a person
+   * as one at 60, and the engine is drawing and encoding at the same time.
+   * The widths are written to the DOM, not to React state, so a loud room
+   * does not re-render the panel sixty times a second.
+   */
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      const levels = engineRef.current?.levels();
+      if (!levels) return;
+      let loudest = 0;
+      for (const [id, peak] of levels) {
+        const share = meterShare(peak);
+        if (share > loudest) loudest = share;
+        const bar = meterRefs.current.get(id);
+        if (bar) {
+          bar.style.width = `${Math.round(share * 100)}%`;
+          bar.dataset.level = String(Math.round(share * 100));
+        }
+      }
+      if (masterRef.current) {
+        masterRef.current.style.width = `${Math.round(loudest * 100)}%`;
+        masterRef.current.dataset.level = String(Math.round(loudest * 100));
+      }
+    }, 100);
+    return () => window.clearInterval(tick);
+  }, []);
+
+  // Whatever the scenes need, opened - and the scene on the programme kept
+  // in step as its sources are moved or switched.
   useEffect(() => {
     void engineRef.current?.open(state.scenes, scene);
   }, [state.scenes, scene]);
+
+  // Which scene is on the programme. Apart from the above on purpose: this is
+  // the change that fades, and it must not wait for any capture to open.
+  useEffect(() => {
+    engineRef.current?.show(scene);
+    // The scene it stands for, not every edit to its sources.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.activeId]);
 
   useEffect(() => window.filmora.onLiveStatus?.((status) => {
     state.setStatus(status);
@@ -89,6 +179,29 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
   }, [picking]);
 
   const live = state.status.live;
+  const pictures = useMemo(() => drawOrder(scene), [scene]);
+
+  const grab = (event: React.PointerEvent, source: LiveSource, mode: 'move' | 'size'): void => {
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    holding.current = { id: source.id, mode, x: event.clientX, y: event.clientY, rect: rectOf(source) };
+    setHeld(source.id);
+  };
+  const drag = (event: React.PointerEvent): void => {
+    const hold = holding.current;
+    if (!hold || box.width <= 0 || box.height <= 0) return;
+    const dx = (event.clientX - hold.x) / box.width;
+    const dy = (event.clientY - hold.y) / box.height;
+    state.drag(hold.id, hold.mode === 'move' ? movedRect(hold.rect, dx, dy) : resizedRect(hold.rect, dx, dy));
+  };
+  const drop = (): void => {
+    if (!holding.current) return;
+    holding.current = null;
+    setHeld(null);
+    // Written once the drag is over, not on every pointer move.
+    state.flush();
+  };
   const failures = useMemo(() => [...engine.failed.entries()], [engine.failed]);
 
   const go = async (): Promise<void> => {
@@ -182,6 +295,35 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
               <Plus size={11} />
               {t('live.addScene')}
             </button>
+
+            <div className="mt-1.5 grid grid-cols-2 gap-1">
+              <label className="block">
+                <span className="field-label">{t('live.transition')}</span>
+                <select
+                  className="input-field h-6 w-full text-[10px]"
+                  data-testid="live-transition"
+                  value={state.transition}
+                  onChange={(event) => state.setTransition(event.target.value as TransitionKind)}
+                >
+                  <option value="cut">{t('live.transitionCut')}</option>
+                  <option value="fade">{t('live.transitionFade')}</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="field-label">{t('live.transitionMs')}</span>
+                <input
+                  type="number"
+                  className="input-field h-6 w-full text-[10px]"
+                  data-testid="live-transition-ms"
+                  min={TRANSITION_MIN_MS}
+                  max={TRANSITION_MAX_MS}
+                  step={50}
+                  value={state.transitionMs}
+                  disabled={state.transition === 'cut'}
+                  onChange={(event) => state.setTransition(state.transition, Number(event.target.value))}
+                />
+              </label>
+            </div>
           </section>
 
           <section className="min-h-0 flex-[2] overflow-y-auto border-t border-panel-700 p-2">
@@ -245,6 +387,18 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
                         </button>
                       </div>
                     )}
+                    {isSound(source) && (
+                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-panel-950" aria-hidden>
+                        <div
+                          ref={(node) => {
+                            if (node) meterRefs.current.set(source.id, node);
+                            else meterRefs.current.delete(source.id);
+                          }}
+                          data-testid={`live-meter-${source.kind}`}
+                          className="h-full w-0 rounded-full bg-emerald-400 transition-[width] duration-100"
+                        />
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -276,7 +430,47 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
 
         {/* The programme. */}
         <main className="flex min-w-0 flex-1 flex-col">
-          <div ref={previewRef} className="flex min-h-0 flex-1 items-center justify-center bg-black p-2" data-testid="live-preview" />
+          <div ref={previewRef} className="relative flex min-h-0 flex-1 items-center justify-center bg-black p-2" data-testid="live-preview">
+            {/* The sources, draggable where they are drawn. */}
+            <div className="pointer-events-none absolute inset-2" data-testid="live-boxes">
+              {box.width > 0 &&
+                pictures.map((source) => {
+                  const rect = rectOf(source);
+                  return (
+                    <div
+                      key={source.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={t('live.dragSource', { name: source.name })}
+                      data-testid={`live-box-${source.kind}`}
+                      className={`pointer-events-auto absolute cursor-move rounded-sm border ${held === source.id ? 'border-accent' : 'border-white/30 hover:border-white/70'}`}
+                      style={{
+                        left: box.x + rect.x * box.width,
+                        top: box.y + rect.y * box.height,
+                        width: rect.width * box.width,
+                        height: rect.height * box.height,
+                      }}
+                      onPointerDown={(event) => grab(event, source, 'move')}
+                      onPointerMove={drag}
+                      onPointerUp={drop}
+                      onPointerCancel={drop}
+                    >
+                      <span
+                        role="button"
+                        tabIndex={-1}
+                        aria-label={t('live.resizeSource', { name: source.name })}
+                        data-testid={`live-size-${source.kind}`}
+                        className="absolute -bottom-1 -right-1 h-2.5 w-2.5 cursor-nwse-resize rounded-sm border border-white/60 bg-accent"
+                        onPointerDown={(event) => grab(event, source, 'size')}
+                        onPointerMove={drag}
+                        onPointerUp={drop}
+                        onPointerCancel={drop}
+                      />
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
           <div className="flex items-center gap-3 border-t border-panel-700 px-3 py-2 text-2xs text-slate-400">
             <span data-testid="live-stats">
               {state.settings.width}×{state.settings.height} · {state.settings.fps} fps · {engine.drawn} {t('live.drawn')}
@@ -287,6 +481,12 @@ export function LiveWorkspace({ onClose }: { onClose(): void }): JSX.Element {
                 {state.encoder ? ` · ${state.encoder}` : ''}
               </span>
             )}
+            <span className="flex items-center gap-1.5" title={t('live.mix')}>
+              <Volume2 size={11} aria-hidden />
+              <span className="h-1 w-24 overflow-hidden rounded-full bg-panel-800">
+                <span ref={masterRef} data-testid="live-meter-master" className="block h-full w-0 rounded-full bg-emerald-400 transition-[width] duration-100" />
+              </span>
+            </span>
             {failures.length > 0 && <span className="text-amber-300">{t('live.someFailed', { count: failures.length })}</span>}
           </div>
         </main>

@@ -1,6 +1,18 @@
 import { create } from 'zustand';
 import type { StreamSettings, StreamStatus } from '@shared/types/ipc';
-import { makeScene, makeSource, type LiveScene, type LiveSource, type Placement, type SourceKind } from './model';
+import {
+  TRANSITION_DEFAULT_MS,
+  TRANSITION_MAX_MS,
+  TRANSITION_MIN_MS,
+  makeScene,
+  makeSource,
+  type LiveScene,
+  type LiveSource,
+  type Placement,
+  type Rect,
+  type SourceKind,
+  type TransitionKind,
+} from './model';
 
 /**
  * What the Live workspace holds: the scenes, which one is on, where it is
@@ -15,6 +27,17 @@ import { makeScene, makeSource, type LiveScene, type LiveSource, type Placement,
 
 const SETTINGS_KEY = 'scf.live.settings.v1';
 const SCENES_KEY = 'scf.live.scenes.v1';
+const LOOK_KEY = 'scf.live.look.v1';
+/**
+ * Writing is put off this long.
+ *
+ * Dragging a volume slider or a source around the programme calls into this
+ * store on every pointer move; writing the whole scene list to localStorage
+ * on each one is a synchronous disk write per frame, which shows as a stutter
+ * in the very preview being dragged. Nothing is lost by writing a moment
+ * later - and closing the workspace flushes it.
+ */
+const SAVE_AFTER_MS = 400;
 
 export interface LiveState {
   scenes: LiveScene[];
@@ -25,6 +48,9 @@ export interface LiveState {
   status: StreamStatus;
   /** The encoder ffmpeg chose, once it is live. */
   encoder: string;
+  /** How scenes give way to each other, and how long the fade lasts. */
+  transition: TransitionKind;
+  transitionMs: number;
   addScene(name: string): void;
   removeScene(id: string): void;
   renameScene(id: string, name: string): void;
@@ -33,6 +59,11 @@ export interface LiveState {
   updateSource(id: string, change: Partial<LiveSource>): void;
   removeSource(id: string): void;
   place(id: string, placement: Placement): void;
+  /** A picture dragged or resized in the programme: its own box from now on. */
+  drag(id: string, rect: Rect): void;
+  setTransition(kind: TransitionKind, ms?: number): void;
+  /** Everything still waiting to be written, written now. */
+  flush(): void;
   setSettings(change: Partial<Omit<StreamSettings, 'key'>>): void;
   setKey(key: string): void;
   setStatus(status: StreamStatus): void;
@@ -87,9 +118,20 @@ function startingScenes(): LiveScene[] {
 }
 
 export const useLiveStore = create<LiveState>((set, get) => {
-  const save = (): void => {
+  let pending = 0;
+  const write = (): void => {
+    pending = 0;
     keep(SCENES_KEY, get().scenes);
     keep(SETTINGS_KEY, get().settings);
+  };
+  const save = (now = false): void => {
+    if (now) {
+      if (pending) window.clearTimeout(pending);
+      write();
+      return;
+    }
+    if (pending) return;
+    pending = window.setTimeout(write, SAVE_AFTER_MS);
   };
   const scenes = startingScenes();
   return {
@@ -97,6 +139,7 @@ export const useLiveStore = create<LiveState>((set, get) => {
     activeId: scenes[0].id,
     settings: kept(SETTINGS_KEY, DEFAULT_SETTINGS),
     key: '',
+    ...kept(LOOK_KEY, { transition: 'fade' as TransitionKind, transitionMs: TRANSITION_DEFAULT_MS }),
     status: { live: false, seconds: 0, kbps: 0, frames: 0, dropped: 0 },
     encoder: '',
 
@@ -138,7 +181,19 @@ export const useLiveStore = create<LiveState>((set, get) => {
       save();
     },
     place(id, placement) {
-      get().updateSource(id, { placement });
+      // A named place wins back over a box the source was dragged to.
+      get().updateSource(id, { placement, rect: undefined });
+    },
+    drag(id, rect) {
+      get().updateSource(id, { rect });
+    },
+    setTransition(kind, ms) {
+      const length = Math.max(TRANSITION_MIN_MS, Math.min(TRANSITION_MAX_MS, Math.round(ms ?? get().transitionMs)));
+      set({ transition: kind, transitionMs: length });
+      keep(LOOK_KEY, { transition: kind, transitionMs: length });
+    },
+    flush() {
+      save(true);
     },
     setSettings(change) {
       set({ settings: { ...get().settings, ...change } });
