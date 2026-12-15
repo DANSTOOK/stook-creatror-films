@@ -3,7 +3,7 @@ import type { Clip, SpeedRampPreset } from '@shared/types';
 import { framesToTimecode, parseDuration } from '@shared/utils/timecode';
 import { useT } from '@renderer/i18n';
 import { useProjectStore } from '@renderer/store/useProjectStore';
-import { MAX_SPEED, MIN_SPEED, clampSpeed, durationForSpeed, sourceFramesUsed, speedForDuration, speedOf } from '@renderer/timing/clipSpeed';
+import { MAX_SPEED, MIN_SPEED, audioFollowsSpeed, clampSpeed, durationForSpeed, sourceFramesUsed, speedForDuration, speedOf } from '@renderer/timing/clipSpeed';
 import { RAMPS, RAMP_LABEL, RampShape } from '@renderer/components/Timeline/SpeedDialog';
 import { SpeedCurveEditor, pointsOfPreset } from './SpeedCurveEditor';
 import { NumberInput, Section, SwitchRow, type SectionProps } from './rows';
@@ -106,6 +106,19 @@ export function SpeedTab({ clip, fps, sectionProps }: SpeedTabProps): JSX.Elemen
         <p className={`text-2xs leading-relaxed ${invalid ? 'text-red-300' : 'text-slate-400'}`} role={invalid ? 'alert' : undefined}>
           {invalid ? t('speed.invalidDuration') : t('speed.hint', { used: framesToTimecode(used, fps), duration: framesToTimecode(duration, fps), frames: duration })}
         </p>
+        {/*
+          * Keeping the pitch is about the SOUND of a retimed clip, so it is
+          * shown only when there is a retime to correct and the sound
+          * follows it at all (a reversed clip has no sound yet).
+          */}
+        {speed !== 1 && audioFollowsSpeed(clip) && (
+          <SwitchRow
+            label={t('speed.keepPitch')}
+            checked={clip.keepPitch === true}
+            testId="inspector-speed-keep-pitch"
+            onChange={(next) => useProjectStore.getState().updateClip(clip.id, { keepPitch: next })}
+          />
+        )}
         <SwitchRow label={t('speed.reverse')} checked={reversed} testId="inspector-speed-reverse" onChange={(next) => apply({ reversed: next })} />
         {reversed && <p className="text-2xs text-amber-300">{t('speed.reverseNote')}</p>}
         <SwitchRow label={t('speed.ripple')} checked={ripple} testId="inspector-speed-ripple" onChange={setRipple} />

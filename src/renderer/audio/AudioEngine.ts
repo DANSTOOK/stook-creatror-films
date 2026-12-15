@@ -1,7 +1,7 @@
 import type { AudioBus, Clip, ClipAudioFx, EqSettings, ProjectState, Track } from '@shared/types';
 import { clamp } from '@shared/utils/math';
 import { clipGain, clipSounds, hasSoloedTrack, panPosition, trackGain } from './mixRouting';
-import { buildAudioFxChain, type BuiltChain } from './clipFx';
+import { buildAudioFxChain, retimeSemitones, type BuiltChain } from './clipFx';
 import { speedOf } from '@renderer/timing/clipSpeed';
 import { applyFadeEnvelope } from './fadeEnvelope';
 import { envelopeSignature, hasPanEnvelope, hasVolumeEnvelope, panPoints, scheduleEnvelope } from './audioEnvelope';
@@ -413,7 +413,7 @@ export class AudioEngine {
     return strip;
   }
 
-  private createStrip(bus: AudioNode, trackId: string, clipId: string, buffer?: AudioBuffer, audioFx?: readonly ClipAudioFx[]): ClipStrip {
+  private createStrip(bus: AudioNode, trackId: string, clipId: string, buffer?: AudioBuffer, audioFx?: readonly ClipAudioFx[], correctSemitones = 0): ClipStrip {
     const { context } = this;
 
     const guard = context.createGain();
@@ -443,7 +443,7 @@ export class AudioEngine {
     // The clip's own sound effects sit here, after the corrective EQ and
     // before the pan - the same place the export puts them, which is what
     // makes the export sound like the playback.
-    const fx = buildAudioFxChain(context, audioFx) ?? undefined;
+    const fx = buildAudioFxChain(context, audioFx, { correctSemitones }) ?? undefined;
     if (fx) {
       high.connect(fx.input);
       fx.output.connect(panner);
@@ -529,7 +529,15 @@ export class AudioEngine {
     if (existing) return existing;
 
     const trackStrip = this.ensureTrackStrip(track, anySolo);
-    const strip = this.createStrip(trackStrip.gain, track.id, clip.id, undefined, clip.audioFx);
+    const strip = this.createStrip(
+      trackStrip.gain,
+      track.id,
+      clip.id,
+      undefined,
+      clip.audioFx,
+      // What the clip is played at is what has to be put back.
+      clip.keepPitch ? retimeSemitones(speedOf(clip)) : 0,
+    );
     strip.pass = pass;
     strip.gain.gain.value = clipGain(clip);
     strip.panner.pan.value = panPosition(clip.pan);

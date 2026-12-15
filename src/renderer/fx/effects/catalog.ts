@@ -309,6 +309,28 @@ export const EFFECTS: readonly EffectDef[] = [
     animated: true,
     params: [p('amount', 'fxp.amount', 0.3, 0, 1, 0.01, 'percent'), p('size', 'fxp.grainSize', 1.5, 0.5, 6, 0.1, 'px'), p('color', 'fxp.colorGrain', 0, 0, 1, 1, 'toggle')],
   },
+  {
+    type: 'radialBlur',
+    category: 'blur',
+    origin: 'scf',
+    cost: 'medium',
+    params: [
+      p('strength', 'fxp.strength', 0.5, 0, 1, 0.01, 'percent'),
+      ...centre(),
+    ],
+  },
+  {
+    type: 'bevel',
+    category: 'stylize',
+    origin: 'scf',
+    cost: 'light',
+    params: [
+      p('amount', 'fxp.amount', 1.2, 0, 4, 0.05, 'plain'),
+      p('size', 'fxp.size', 3, 1, 20, 0.5, 'px'),
+      p('angle', 'fxp.angle', 135, 0, 360, 1, 'degrees'),
+    ],
+  },
+
   /* Overlays: snow, rain, confetti and the rest, in front of the picture --------- */
   {
     type: 'snow',

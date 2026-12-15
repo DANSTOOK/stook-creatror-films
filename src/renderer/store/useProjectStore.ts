@@ -156,6 +156,7 @@ import {
 import { createLibraryCommand } from './useHistoryStore';
 import { removeRanges, type FrameRange } from '@renderer/edit/silences';
 import { fillerPlan } from '@renderer/edit/fillers';
+import { cutPlan } from '@renderer/edit/transcript';
 import { splitAtFrames } from '@renderer/edit/scenes';
 import { withFreeze } from '@renderer/edit/freeze';
 import { withBeatMarkers, withCutsAtBeats, withoutBeatMarkers } from '@renderer/edit/beats';
@@ -547,6 +548,13 @@ interface ProjectStore {
   rippleTrimToPlayhead(edge: 'start' | 'end'): boolean;
   /** The filler words said in a clip cut out of it, and out of its captions (edit/fillers.ts). One undo step; how many. */
   removeFillers(clipId: string): number;
+  /**
+   * The chosen words of a clip's transcript cut out of it: "edit by text"
+   * (edit/transcript.ts). The words go from the captions and their moments
+   * from the footage and its linked sound, what follows closing up. One undo
+   * step. Returns how many words came out.
+   */
+  removeTranscriptWords(clipId: string, keys: ReadonlySet<string>): number;
   /**
    * Take `ranges` (frames of the timeline) out of a clip and the clips linked
    * to it, closing up what follows on their tracks: "Remove silences"
@@ -2354,6 +2362,24 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       : [clip.id];
     get().transact('Remove filler words', (current) => {
       // The words out of the captions first, then their moments out of the clip: the captions follow the cut.
+      const clips = { ...current.clips };
+      for (const [id, content] of plan.captions) if (clips[id]) clips[id] = { ...clips[id], caption: content };
+      return { ...current, clips: removeRanges(clips, group, plan.ranges).clips };
+    });
+    return plan.count;
+  },
+
+  removeTranscriptWords(clipId, keys) {
+    const plan = cutPlan(get().project, clipId, keys);
+    if (plan.count === 0) return 0;
+    const clip = get().project.clips[clipId];
+    if (!clip) return 0;
+    const group = clip.linkGroup
+      ? Object.values(get().project.clips).filter((other) => other.linkGroup === clip.linkGroup).map((other) => other.id)
+      : [clip.id];
+    get().transact('Cut words', (current) => {
+      // Exactly as the fillers go: the words out of the captions first, then
+      // their moments out of the clip, so the captions follow the cut.
       const clips = { ...current.clips };
       for (const [id, content] of plan.captions) if (clips[id]) clips[id] = { ...clips[id], caption: content };
       return { ...current, clips: removeRanges(clips, group, plan.ranges).clips };

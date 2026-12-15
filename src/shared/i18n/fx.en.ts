@@ -183,6 +183,8 @@ export const fxEn = {
   'fxe.sepia': 'Sepia',
   'fxe.gaussianBlur': 'Blur',
   'fxe.zoomBlur': 'Zoom blur',
+  'fxe.radialBlur': 'Radial blur',
+  'fxe.bevel': 'Bevel',
   'fxe.tiltShift': 'Tilt-shift',
   'fxe.unsharpMask': 'Sharpen',
   'fxe.denoise': 'Denoise',

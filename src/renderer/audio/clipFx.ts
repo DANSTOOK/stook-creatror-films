@@ -185,6 +185,23 @@ const toneContextFor = (context: BaseAudioContext): ToneContext => {
 };
 
 /**
+ * How many semitones to put back when a clip is played at `rate`.
+ *
+ * Playing at half the rate drops everything an octave; that is twelve
+ * semitones per halving, which is what a logarithm of base two counts.
+ * Nothing to correct at rate 1, and the shifter is only asked for what it
+ * can do: past its range the correction is held, and the panel says the
+ * speed is beyond keeping the pitch rather than quietly doing half of it.
+ */
+export const RETIME_SEMITONE_LIMIT = 12;
+
+export function retimeSemitones(rate: number): number {
+  if (!Number.isFinite(rate) || rate <= 0 || rate === 1) return 0;
+  const wanted = -12 * Math.log2(rate);
+  return Math.max(-RETIME_SEMITONE_LIMIT, Math.min(RETIME_SEMITONE_LIMIT, wanted));
+}
+
+/**
  * Two crossfaded delay lines sum to about the square root of two at the worst
  * moment for a sound that correlates with itself - a held note, a vowel.
  * Measured on a sine: a peak of 1.41 going in at 1.0. Taken off here so a
@@ -380,11 +397,22 @@ function buildOne(context: BaseAudioContext, fx: ClipAudioFx): Unit | null {
  * none to build - and the caller then wires what it had straight through, so a
  * clip with no effects costs exactly nothing.
  */
-export function buildAudioFxChain(context: BaseAudioContext, fx: readonly ClipAudioFx[] | undefined): BuiltChain | null {
+export function buildAudioFxChain(
+  context: BaseAudioContext,
+  fx: readonly ClipAudioFx[] | undefined,
+  options: { correctSemitones?: number } = {},
+): BuiltChain | null {
   const wanted = activeAudioFx(fx);
-  if (wanted.length === 0) return null;
+  // The retime correction is an effect like any other, built first so the
+  // clip's own effects work on a voice that is already at its right pitch.
+  const correction = options.correctSemitones ?? 0;
+  if (wanted.length === 0 && Math.abs(correction) < 0.01) return null;
 
   const units: Unit[] = [];
+  if (Math.abs(correction) >= 0.01) {
+    const unit = buildOne(context, { id: 'retime', type: 'pitch', enabled: true, params: { semitones: correction, mix: 1 } });
+    if (unit) units.push(unit);
+  }
   for (const one of wanted) {
     const unit = buildOne(context, one);
     if (unit) units.push(unit);

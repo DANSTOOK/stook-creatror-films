@@ -17,7 +17,7 @@ function heard(project: ProjectState, assets: readonly MediaAsset[]): ProjectSta
 }
 import { duckOffline } from './DynamicDucking';
 import { AudioStream } from './AudioStream';
-import { buildAudioFxChain } from './clipFx';
+import { buildAudioFxChain, retimeSemitones } from './clipFx';
 
 /**
  * Offline render of the timeline's audio for export.
@@ -255,7 +255,13 @@ async function renderClips(
     // The clip's sound effects, in the same place the live engine puts them:
     // after the EQ, before the pan. One builder for both, so the export
     // cannot drift away from what was heard (renderer/audio/clipFx).
-    const fx = buildAudioFxChain(context, clip.audioFx);
+    //
+    // A retimed clip asked to keep its pitch has the rate put back here
+    // first: the source plays at `rate`, which moves the pitch, and the
+    // correction is exactly the opposite of that move.
+    const fx = buildAudioFxChain(context, clip.audioFx, {
+      correctSemitones: clip.keepPitch ? retimeSemitones(rate) : 0,
+    });
     if (fx) {
       high.connect(fx.input);
       fx.output.connect(panner);

@@ -810,6 +810,17 @@ export interface Clip {
   /** Play the footage backwards. The picture only; see audioFollowsSpeed. */
   reversed?: boolean;
   /**
+   * Keep the voice at its own pitch when the clip is retimed - Premiere's
+   * "Maintain Audio Pitch". Off, as it has always been, a clip at half
+   * speed speaks an octave down, because the sound is played at half the
+   * rate. On, the pitch is put back by exactly what the rate took
+   * (renderer/audio/clipFx.ts), so a slowed shot still sounds like the
+   * person who was filmed.
+   *
+   * Absent means off, which is what every clip saved before this means.
+   */
+  keepPitch?: boolean;
+  /**
    * Frames of fade at each end, taking the picture and the sound together.
    *
    * Absent means none, which is what every clip made before fades existed

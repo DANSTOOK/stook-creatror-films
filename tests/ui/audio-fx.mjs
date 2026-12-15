@@ -300,6 +300,26 @@ async function main() {
     await sleep(300);
     check('the live engine builds the same chain without complaining', issues.length === 0, issues.slice(0, 2).join(' | '));
 
+    console.log('9. a retimed clip that keeps its pitch');
+    // Premiere's "Maintain Audio Pitch", which this app did not have: at half
+    // speed the sound is played at half the rate, so the voice drops an
+    // octave. The switch puts exactly that octave back.
+    await window.evaluate(([id]) => {
+      const state = window.__scfStore.getState();
+      state.updateClip(id, { audioFx: [], keepPitch: false });
+      state.setClipSpeed(id, { speed: 0.5, reversed: false, ramp: null, ripple: false });
+    }, [clipId]);
+    await sleep(400);
+    const slowed = await mix(3);
+    const slowedPitch = pitchOf(slowed.subarray(RATE / 4));
+    check('at half speed the voice drops an octave, as a tape does', Math.abs(slowedPitch - TONE_HZ / 2) < 25, `${slowedPitch.toFixed(0)} Hz`);
+    await window.evaluate(([id]) => window.__scfStore.getState().updateClip(id, { keepPitch: true }), [clipId]);
+    await sleep(400);
+    const kept = await mix(3);
+    const keptPitch = pitchOf(kept.subarray(RATE / 4));
+    check('with the switch on it is back at its own pitch', Math.abs(keptPitch - TONE_HZ) < 60, `${keptPitch.toFixed(0)} Hz`);
+    check('and the clip is still as long as half speed makes it', kept.length === slowed.length, `${kept.length} vs ${slowed.length} samples`);
+
     check('nothing in the console', issues.length === 0, issues.slice(0, 2).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

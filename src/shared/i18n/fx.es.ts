@@ -177,6 +177,8 @@ export const fxEs: Record<keyof typeof fxEn, string> = {
   'fxe.sepia': 'Sepia',
   'fxe.gaussianBlur': 'Desenfoque',
   'fxe.zoomBlur': 'Desenfoque de zoom',
+  'fxe.radialBlur': 'Desenfoque radial',
+  'fxe.bevel': 'Bisel',
   'fxe.tiltShift': 'Tilt-shift',
   'fxe.unsharpMask': 'Enfocar',
   'fxe.denoise': 'Reducir ruido',

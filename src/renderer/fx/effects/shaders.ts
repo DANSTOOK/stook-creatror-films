@@ -559,6 +559,62 @@ float scf_hash(vec2 p) {
 }
 `;
 
+/* This app's own: two of Premiere 27.0's new effects --------------------------------
+ *
+ * Adobe's November 2026 release added eight effects, of which these two are
+ * the ones this app had nothing like: a RADIAL blur, which smears around a
+ * point rather than away from it (zoomBlur already smears away from one), and
+ * a BEVEL, which lights an edge from one side to make flat artwork sit up off
+ * the picture. The other six were already here under their own names, or are
+ * the same idea as something here.
+ */
+
+const RADIAL_BLUR = shader(`
+uniform vec2 center;
+uniform float strength;
+uniform float taps;
+void main() {
+    vec2 pixel = v_texCoord * u_resolution;
+    vec2 arm = pixel - center;
+    float radius = length(arm);
+    // The angle each sample steps round by: a blur of the same strength
+    // sweeps a longer arc far from the middle, which is what spinning looks
+    // like - the rim moves further than the hub.
+    float step = strength * 0.02 / max(1.0, taps - 1.0);
+    vec4 sum = vec4(0.0);
+    float weight = 0.0;
+    for (int index = 0; index < 24; index++) {
+        if (float(index) >= taps) break;
+        float turn = (float(index) - (taps - 1.0) * 0.5) * step;
+        float cosine = cos(turn);
+        float sine = sin(turn);
+        vec2 at = center + vec2(arm.x * cosine - arm.y * sine, arm.x * sine + arm.y * cosine);
+        sum += texture(u_inputTexture, at / u_resolution);
+        weight += 1.0;
+    }
+    fragColor = weight > 0.0 ? sum / weight : texture(u_inputTexture, v_texCoord);
+    // Nothing turns at the very middle, so it stays sharp on its own.
+    if (radius < 1.0) fragColor = texture(u_inputTexture, v_texCoord);
+}`);
+
+const BEVEL = shader(`
+uniform float amount;
+uniform float size;
+uniform float angle;
+void main() {
+    vec4 color = texture(u_inputTexture, v_texCoord);
+    vec2 pixel = 1.0 / u_resolution;
+    float a = radians(angle);
+    vec2 light = vec2(cos(a), -sin(a)) * size;
+    // The edge is where the picture's own brightness changes: lit on the side
+    // the light comes from, shadowed on the other, which is a bevel.
+    vec3 ahead = texture(u_inputTexture, v_texCoord + light * pixel).rgb;
+    vec3 behind = texture(u_inputTexture, v_texCoord - light * pixel).rgb;
+    float slope = dot(behind - ahead, vec3(0.299, 0.587, 0.114));
+    vec3 lit = color.rgb + slope * amount;
+    fragColor = vec4(clamp(lit, 0.0, 1.0), color.a);
+}`);
+
 /* This app's own: overlays ----------------------------------------------------------
  *
  * Things that fall, drift or twinkle IN FRONT of the picture - snow, rain,
@@ -1388,6 +1444,18 @@ export const EFFECT_PASSES: Record<string, readonly EffectPass[]> = {
         const phase = fract(c.seconds * v.rate);
         return { flash: v.intensity * Math.max(0, 1 - phase * 5), tint: [1, 1, 1] };
       },
+    },
+  ],
+  radialBlur: [
+    {
+      source: RADIAL_BLUR,
+      uniforms: (v, c) => ({ center: pointPx(v.centerX, v.centerY, c), strength: v.strength, taps: 16 }),
+    },
+  ],
+  bevel: [
+    {
+      source: BEVEL,
+      uniforms: (v, c) => ({ amount: v.amount, size: Math.max(1, px(v.size, c)), angle: v.angle }),
     },
   ],
   /* Overlays: things in front of the picture */
