@@ -160,6 +160,7 @@ import { cutPlan } from '@renderer/edit/transcript';
 import { splitAtFrames } from '@renderer/edit/scenes';
 import { withFreeze } from '@renderer/edit/freeze';
 import { withBeatMarkers, withCutsAtBeats, withoutBeatMarkers } from '@renderer/edit/beats';
+import { fitMusicPlan, withFittedMusic, type MusicFit } from '@renderer/edit/fitMusic';
 import { withCompound, withoutCompound } from '@renderer/edit/compound';
 import { withAngle, withMulticam } from '@renderer/edit/multicam';
 import { withSplitLayout, type SplitLayout } from '@renderer/edit/splitScreen';
@@ -575,6 +576,13 @@ interface ProjectStore {
   makeMulticam(clipIds: readonly string[], sync: ReadonlyMap<string, number>, names: ReadonlyMap<string, string>): string | null;
   /** Multicam clip `clipId` showing `angle`: from `atFrame` on (cut there), or all through. One undo step. */
   switchAngle(clipId: string, angle: number, atFrame?: number): string | null;
+  /**
+   * A music clip made to last `targetFrames`: whole bars out of its middle, or
+   * bars of its middle played again, then its end trimmed to land exactly
+   * (edit/fitMusic.ts). One undo step. Returns what it did, or null when there
+   * was nothing to do.
+   */
+  fitMusic(clipId: string, downbeats: readonly number[], targetFrames: number): MusicFit | null;
   /** Every picture clip off `exceptTrackId` cut at `frames` (edit/beats.ts), one undo step. Returns the cuts made. */
   cutAtBeats(frames: readonly number[], exceptTrackId: string): number;
   /** Freeze frame (edit/freeze.ts): `still` held at `frame` on `clipId`'s track, the clip cut there and what follows moved along. One undo step. Returns the still's clip id. */
@@ -2494,6 +2502,21 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       return next;
     });
     return added;
+  },
+
+  fitMusic(clipId, downbeats, targetFrames) {
+    const clip = get().project.clips[clipId];
+    if (!clip) return null;
+    const plan = fitMusicPlan(clip, downbeats, get().project.fps, targetFrames);
+    if (!plan) return null;
+    let done = false;
+    get().transact('Fit the music', (current) => {
+      const clips = withFittedMusic(current.clips, clipId, plan, current.fps);
+      if (!clips) return current;
+      done = true;
+      return { ...current, clips };
+    });
+    return done ? plan : null;
   },
 
   cutAtBeats(frames, exceptTrackId) {

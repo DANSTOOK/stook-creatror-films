@@ -7,12 +7,17 @@ import { useProjectStore } from '@renderer/store/useProjectStore';
 import { notify } from '@renderer/notifications/notifications';
 import { clipSourceSeconds } from '@renderer/edit/silences';
 import { beatTimelineFrames, type BeatEvery } from '@renderer/edit/beats';
+import { fitMusicPlan, pictureLength } from '@renderer/edit/fitMusic';
 
 /**
  * Cut to the music: the beats of a music clip found (main/media/beats.ts),
  * its tempo shown, and every beat - or every second one, or each bar - put
  * on the timeline as markers to cut to by hand, or the pictures above cut
  * there at once, a shot a beat. One undo step either way.
+ *
+ * The same analysis also fits the music to the video (edit/fitMusic.ts): the
+ * bar lines it found say where the song can be shortened or played again so
+ * that it ends where the picture does.
  */
 
 export const useBeatDialog = create<{ open: boolean; clipId: string | null; show(clipId: string): void; close(): void }>((set) => ({
@@ -62,6 +67,27 @@ export function BeatDialog({ closing, onClose }: { closing: boolean; onClose(): 
 
   const frames = status.kind === 'found' && clip ? beatTimelineFrames(clip, status.beats, status.downbeats, every, fps) : [];
 
+  // Fitting the music: how long the picture runs, and what it would take.
+  const project = useProjectStore((state) => state.project);
+  const target = clip ? pictureLength(project, clip.trackId) : 0;
+  const plan = status.kind === 'found' && clip && target > 0 ? fitMusicPlan(clip, status.downbeats, fps, target) : null;
+  const planText = (): string => {
+    if (!clip) return '';
+    if (target <= 0) return t('beats.fitNoPicture');
+    if (!plan) return t('beats.fitNone');
+    const seconds = (plan.lengthFrames / fps).toFixed(1);
+    const span = ((plan.to - plan.from) / fps).toFixed(1);
+    if (plan.kind === 'shorten') return t('beats.fitPlanShorten', { span, seconds });
+    if (plan.kind === 'lengthen') return t('beats.fitPlanLengthen', { span, repeats: plan.repeats, seconds });
+    return t('beats.fitPlanTrim', { seconds });
+  };
+  const fit = (): void => {
+    if (!clip) return;
+    const done = useProjectStore.getState().fitMusic(clip.id, status.kind === 'found' ? status.downbeats : [], target);
+    notify(done ? t('beats.fitDone', { seconds: (done.lengthFrames / fps).toFixed(1) }) : t('beats.fitNone'), done ? 'success' : 'info');
+    onClose();
+  };
+
   const mark = (): void => {
     const added = useProjectStore.getState().addBeatMarkers(frames, true);
     notify(t('beats.marked', { count: added }), 'success');
@@ -85,6 +111,9 @@ export function BeatDialog({ closing, onClose }: { closing: boolean; onClose(): 
       bodyClassName="space-y-3 p-4"
       footer={
         <>
+          <button type="button" data-testid="beat-fit" className="tool-button h-control border border-panel-600" disabled={!plan} onClick={fit}>
+            {t('beats.fitButton')}
+          </button>
           <button type="button" data-testid="beat-mark" className="tool-button h-control border border-panel-600" disabled={frames.length === 0} onClick={mark}>
             {t('beats.markButton')}
           </button>
@@ -111,6 +140,11 @@ export function BeatDialog({ closing, onClose }: { closing: boolean; onClose(): 
           </>
         )}
       </div>
+      {status.kind === 'found' ? (
+        <p className="text-2xs leading-relaxed text-slate-400" data-testid="beat-fit-plan">
+          {planText()}
+        </p>
+      ) : null}
       <div role="radiogroup" aria-label={t('beats.everyLabel')} className="grid grid-cols-3 gap-1 rounded-control bg-panel-950 p-0.5">
         {EVERY.map((option) => (
           <button

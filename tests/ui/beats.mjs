@@ -14,7 +14,11 @@ import { _electron as electron } from 'playwright';
  *      120 BPM and counts a cut a beat; "every bar" counts a quarter of them;
  *   2. "Add markers" puts a beat marker on each, every 15 frames;
  *   3. "Cut the pictures" cuts the video at each beat - a shot a beat - as
- *      one undo step.
+ *      one undo step;
+ *   4. "Fit to the video" makes the eight seconds of music last the ten of
+ *      picture by playing bars of it again, and - with the picture shortened
+ *      to five seconds - makes it last five by taking bars out: both times
+ *      exactly, in pieces that touch, and both times one undo step.
  *
  * Needs a build (npm run build). The window is never shown.
  */
@@ -103,6 +107,52 @@ async function main() {
     await sleep(300);
     const back = await window.evaluate(() => Object.values(window.__scfStore.getState().project.clips).length);
     check('one undo takes the cuts back', back === 2, `${back} clips`);
+
+    console.log('4. fitting the music to the video');
+    const musicLength = async () =>
+      window.evaluate(() => {
+        const s = window.__scfStore.getState();
+        const sound = s.project.tracks.find((t) => t.type === 'audio');
+        const pieces = Object.values(s.project.clips).filter((c) => c.trackId === sound.id).sort((a, b) => a.startFrame - b.startFrame);
+        const gaps = pieces.slice(1).some((piece, i) => piece.startFrame !== pieces[i].startFrame + pieces[i].durationFrames);
+        const last = pieces[pieces.length - 1];
+        return { pieces: pieces.length, end: last ? last.startFrame + last.durationFrames : 0, gaps, start: pieces[0]?.startFrame };
+      });
+    const before = await musicLength();
+    await window.getByTestId('inspector-beats').click();
+    await window.getByTestId('beat-bpm').waitFor({ state: 'visible', timeout: 30_000 });
+    const planText = (await window.getByTestId('beat-fit-plan').innerText()).trim();
+    await window.getByTestId('beat-fit').click();
+    await sleep(500);
+    const longer = await musicLength();
+    check(
+      'the 8 s of music is made to last the 10 s of picture, in pieces that touch',
+      before.end === 240 && longer.end === 300 && longer.pieces > before.pieces && !longer.gaps && longer.start === 0,
+      `${before.end} -> ${longer.end} frames in ${longer.pieces} pieces; "${planText}"`,
+    );
+    await window.evaluate(() => window.__scfStore.getState().undo());
+    await sleep(300);
+    const undone = await musicLength();
+    check('one undo takes the fit back', undone.pieces === before.pieces && undone.end === 240, `${undone.pieces} pieces, ${undone.end} frames`);
+
+    await window.evaluate(({ id, music }) => {
+      const s = window.__scfStore.getState();
+      s.updateClip(id, { durationFrames: 150 });
+      s.setUi({ selectedClipIds: [music] });
+    }, { id: ids.v, music: ids.m });
+    await sleep(300);
+    await window.locator('[role="tab"]').filter({ hasText: /^Audio$/ }).first().click();
+    await window.getByTestId('inspector-beats').click();
+    await window.getByTestId('beat-bpm').waitFor({ state: 'visible', timeout: 30_000 });
+    const shortPlan = (await window.getByTestId('beat-fit-plan').innerText()).trim();
+    await window.getByTestId('beat-fit').click();
+    await sleep(500);
+    const shorter = await musicLength();
+    check(
+      'with the picture cut to 5 s the music is made to last 5 s, in pieces that touch',
+      shorter.end === 150 && !shorter.gaps && shorter.start === 0,
+      `${shorter.end} frames in ${shorter.pieces} pieces; "${shortPlan}"`,
+    );
 
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
