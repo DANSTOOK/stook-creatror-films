@@ -163,7 +163,8 @@ jobs:
           # the next step checks it again, cached or not.
           if ($env:BUNDLE_VAD -eq 'true') {
             $vad = "$out/$env:VAD_FILE"
-            curl.exe -fL -o $vad "https://huggingface.co/ggml-org/whisper-vad/resolve/main/$env:VAD_FILE"
+            # Pinned to a commit, not to main: see the note on the voices below.
+            curl.exe -fL -o $vad "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/$env:VAD_FILE"
             if ($LASTEXITCODE -ne 0) { throw 'The voice detector could not be downloaded' }
             $hash = (Get-FileHash $vad -Algorithm SHA256).Hash.ToLower()
             if ($hash -ne $env:VAD_SHA256) {
@@ -202,7 +203,8 @@ jobs:
           $out = 'build/whisper-models'
           New-Item -ItemType Directory -Force $out | Out-Null
           $file = "$out/$env:CAPTIONS_BUNDLE_FILE"
-          curl.exe -fL -o $file "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$env:CAPTIONS_BUNDLE_FILE"
+          # Pinned to a commit, not to main: see the note on the voices below.
+          curl.exe -fL -o $file "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/$env:CAPTIONS_BUNDLE_FILE"
           if ($LASTEXITCODE -ne 0) { throw 'The captions model could not be downloaded' }
           $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
           if ($hash -ne $env:CAPTIONS_BUNDLE_SHA256) {
@@ -248,10 +250,25 @@ jobs:
       # Each voice is its .onnx weights and .onnx.json configuration, fetched
       # from rhasspy/piper-voices and verified against the SHA-256 recorded with
       # the spike. Only voices with commercially usable licences are listed.
+      #
+      # Pinned to a COMMIT, not to main, and that matters. rhasspy/piper-voices
+      # retrains its voices in place: on 2026-11-17 it retrained the Spanish
+      # ones, which changed both the weights and the configuration (noise_scale
+      # 0.667 -> 0.5, noise_w 0.8 -> 0.333, a larger phoneme map). The checksums
+      # here did their job and refused the build - v4.0.0 never produced an
+      # installer because of it - but a build that breaks whenever somebody else
+      # publishes is not a build. At this revision all ten files match the sums
+      # below, which are the voices every release so far has shipped and the
+      # ones tests/ui/tts.mjs measures.
+      #
+      # To take the newer voices one day: move the revision, update the ten sums,
+      # and listen to them first - they are different recordings of the same
+      # names, not the same files.
       - name: Stage the bundled voices
         shell: pwsh
         run: |
-          $base = 'https://huggingface.co/rhasspy/piper-voices/resolve/main'
+          $revision = 'e7229f7d33a10e145e109b886d661984201ac3c4'
+          $base = "https://huggingface.co/rhasspy/piper-voices/resolve/$revision"
           $out = 'build/tts-voices'
           New-Item -ItemType Directory -Force $out | Out-Null
           # path (under the repo) | sha256

@@ -15,6 +15,42 @@ y sin red: **129/129** con la v2.4.0-beta.1 (ninguna petición a la red).
 
 ---
 
+## v4.0.1 — La v4.0.0 no llegó a existir, y por qué
+2026-12-15 · **alguien reentrenó las voces y el guardián de sumas paró la compilación**
+
+### Arreglado
+
+- **La v4.0.0 no produjo instalador.** Su compilación falló en el paso que baja
+  las voces, y falló **con razón**: el repositorio del que vienen
+  (`rhasspy/piper-voices`) **reentrenó las voces en español el 17 de
+  noviembre**, en el mismo sitio y con el mismo nombre. Cambiaron los pesos del
+  modelo *y* su configuración — `noise_scale` de 0,667 a 0,5, `noise_w` de 0,8
+  a 0,333 y un mapa de fonemas más grande—, así que las sumas SHA-256 fijadas
+  aquí ya no cuadraban y el flujo se negó a seguir. Eso es exactamente para lo
+  que están.
+  - Comprobado archivo por archivo antes de tocar nada: de las cinco
+    configuraciones, **tres habían cambiado**; y el `.onnx` de davefx pasó de
+    63 201 294 a 63 221 984 bytes. No es el mismo archivo con otro envoltorio:
+    **son otras grabaciones con el mismo nombre**.
+
+- **Las descargas se fijan ahora a un commit, no a una rama.** Una compilación
+  que se rompe cada vez que otro publica no es una compilación. Las diez piezas
+  de las voces se piden a la revisión `e7229f7d` de ese repositorio, donde las
+  diez **coinciden exactamente** con las sumas que ya estaban aquí: son las
+  voces que ha llevado cada versión publicada y las que miden las pruebas.
+  - Lo mismo para las otras dos descargas que colgaban de `main`: el modelo de
+    subtítulos y el detector de voz. Ya no queda ninguna apuntando a una rama.
+  - Si algún día se quieren las voces nuevas, se mueve la revisión, se
+    actualizan las diez sumas **y se escuchan antes**: suenan distinto.
+
+### Nota
+
+Todo lo de la v4.0.0 —editar por texto, mantener el tono al cambiar la
+velocidad, los dos efectos nuevos y la vuelta de las voces locales— está en
+esta versión. La v4.0.0 existe como etiqueta y no como programa.
+
+---
+
 ## v4.0.0 — Editar por texto, y las voces de vuelta
 2026-12-15 · **lo que se investigó en Premiere y Resolve, y lo que de verdad cabía aquí**
 
