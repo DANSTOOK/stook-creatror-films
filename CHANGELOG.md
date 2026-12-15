@@ -15,8 +15,35 @@ y sin red: **129/129** con la v2.4.0-beta.1 (ninguna petición a la red).
 
 ---
 
-## v4.0.1 — La v4.0.0 no llegó a existir, y por qué
+## v4.0.1 — Directo, y por qué la v4.0.0 no llegó a existir
 2026-12-15 · **alguien reentrenó las voces y el guardián de sumas paró la compilación**
+
+### Añadido
+
+- **Directo: emitir desde la aplicación.** Un espacio propio, al lado del
+  editor, con la forma que conoce cualquiera que haya emitido: el programa en
+  el centro, las **escenas** a la izquierda con las **fuentes** de la elegida
+  debajo, a dónde se envía a la derecha, y un botón abajo.
+  - Captura **pantallas, ventanas, la cámara, el micrófono y el sonido del
+    equipo**; coloca cada imagen (pantalla completa, cualquier esquina, media
+    pantalla) **ajustada sin deformar**; mezcla el sonido con volumen y silencio
+    por fuente; y lo envía a cualquier servicio que acepte **RTMP, RTMPS o
+    SRT**, guardando además una copia en disco si se le pide.
+  - **La tubería se probó antes de construir nada**, porque todo dependía de
+    ella: el ffmpeg que ya venía en la aplicación habla rtmp, rtmps y srt, y
+    codifica con libx264, NVENC, AMF y Quick Sync. No hizo falta descargar
+    nada para emitir.
+  - **Las capturas se abren una vez y se quedan abiertas**, no se reabren al
+    cambiar de escena: cambiar es instantáneo y nunca muestra negro.
+  - **La clave de emisión va en un solo sentido.** No se guarda en disco, no
+    vuelve a la página y se borra de cualquier cosa que pueda leerse después.
+  - Comprobado contra un **servidor RTMP de verdad** levantado en este mismo
+    equipo: llegaron **3,8 MB de H.264 a 1280×720 y 4500 kb/s con sonido AAC**,
+    7,1 s de los 8 que estuvo en el aire. También se comprueba que el lienzo
+    es una imagen y no un rectángulo negro, porque un negro perfecto pasaría
+    todas las demás comprobaciones. 9/9, sin cámara real y sin cuenta.
+  - **No es OBS y no lo aparenta**: sin complementos, sin fuentes de navegador,
+    sin filtros por fuente y sin modo estudio. Lo que hace, lo hace entero.
 
 ### Arreglado
 
