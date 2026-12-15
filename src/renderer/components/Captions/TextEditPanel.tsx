@@ -47,6 +47,17 @@ export function TextEditPanel(): JSX.Element {
   const t = useT();
   const project = useProjectStore((state) => state.project);
   const selectedIds = useProjectStore((state) => state.ui.selectedClipIds);
+  /*
+   * What the heavy work below is keyed on, and why it is not `project`.
+   *
+   * Moving the playhead makes a new project object every frame while
+   * `clips` stays the same object (the store's setCurrentFrame spreads).
+   * Keyed on `project`, the transcript of a twenty-minute interview would
+   * be rebuilt thirty times a second during playback, for nothing.
+   */
+  const clips = useProjectStore((state) => state.project.clips);
+  const fps = useProjectStore((state) => state.project.fps);
+  const currentFrame = useProjectStore((state) => state.project.currentFrame);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -54,9 +65,10 @@ export function TextEditPanel(): JSX.Element {
 
   // Which clip is being read: worked out from the selection and the playhead,
   // the way the inspector decides what it is inspecting.
-  const clipId = useMemo(() => clipInFocus(), [selectedIds, project.currentFrame, project.clips]);
-  const clip = clipId ? project.clips[clipId] : undefined;
-  const words = useMemo(() => (clipId ? transcriptOf(project, clipId) : []), [project, clipId]);
+  const clipId = useMemo(() => clipInFocus(), [selectedIds, currentFrame, clips]);
+  const clip = clipId ? clips[clipId] : undefined;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- see the note above: `project` changes every frame, `clips` does not.
+  const words = useMemo(() => (clipId ? transcriptOf(project, clipId) : []), [clips, fps, clipId]);
 
   // A cut, or a change of clip, leaves a selection that points at words that
   // are no longer there: dropped rather than carried.
@@ -69,16 +81,17 @@ export function TextEditPanel(): JSX.Element {
     });
   }, [words]);
 
-  const plan = useMemo(() => (clipId ? cutPlan(project, clipId, chosen) : null), [project, clipId, chosen]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- as above.
+  const plan = useMemo(() => (clipId ? cutPlan(project, clipId, chosen) : null), [clips, fps, clipId, chosen]);
   const fillers = useMemo(() => words.filter((word) => isFiller(word.text)), [words]);
   const matches = useMemo(() => wordsMatching(words, query), [words, query]);
   const matching = useMemo(() => new Set(matches.map((word) => word.key)), [matches]);
 
   /** The word the playhead is inside, so reading follows playing. */
-  const atPlayhead = useMemo(() => {
-    const frame = project.currentFrame;
-    return words.find((word) => frame >= word.frames.from && frame < word.frames.to)?.key ?? null;
-  }, [words, project.currentFrame]);
+  const atPlayhead = useMemo(
+    () => words.find((word) => currentFrame >= word.frames.from && currentFrame < word.frames.to)?.key ?? null,
+    [words, currentFrame],
+  );
 
   const pick = (word: TranscriptWord, event: React.MouseEvent): void => {
     if (event.shiftKey && anchor) {

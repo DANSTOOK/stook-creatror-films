@@ -7,11 +7,100 @@ comprobó**. Si algo está implementado pero no verificado, va en *Sin verificar
 Si está a medias o miente, va en *Problemas conocidos*. La idea es que esta
 página se pueda leer sin tener que creerse nada por fe.
 
-Cifras de referencia al día de hoy: **2017 pruebas unitarias**, **22/22
+Cifras de referencia al día de hoy: **2067 pruebas unitarias**, **22/22
 comprobaciones de extremo a extremo**, **127/127 comprobaciones de interfaz** en la suite general y **90/90 archivos de interfaz** en la barrida completa (y una prueba propia por cada función nueva) (fundidos arrastrados con el ratón y medidos en el render, el visor a pantalla completa y su imán al centro, contraste medido sobre la aplicación en marcha, menú Ventana, velocidad de clip y reversa comprobadas fotograma a fotograma, proxies de metraje 4K con exportación desde el original, autoguardado con sus copias, restaurar una versión anterior y recuperar trabajo sin guardar tras cerrar la ventana, clips enlazados que se seleccionan, mueven y recortan como uno solo, los cuatro recortes del rodillo —empalme, borde libre, deslizar dentro y deslizar entre vecinos— arrastrados con el ratón, marcar entrada y salida, lanzadera J/K/L y edición a tres puntos, mover y escalar clips arrastrándolos en el visor, exactitud fotograma a fotograma, arrastrar y soltar, selección por arrastre, arrastre del cursor con imagen y sonido, arrastre hacia atrás tras un corte, cortes en el cursor, orden de pistas, imán, copiar y pegar, mezclador, ajustes del proyecto, marcadores, paneles redimensionables, bins y carpetas con subcarpetas, carpetas soltadas desde el Explorador, deshacer bins, la ventana de exportación, opciones de exportación, la sala principal, los avisos de cambios sin guardar y reapertura desde la lista de recientes en una sesión nueva), **41/41 comprobaciones de proyectos** (`npm run test:stress:projects`: 26 proyectos, 21 respuestas a «¿guardar cambios?», 60 diálogos, 100 menús y 40 viajes a la sala), **26/26 comprobaciones de movimiento** (`npm run test:motion`: cadencia de fotogramas medida durante diálogos, menús, listas y cambios de pantalla, con el vídeo reproduciéndose y también mientras se renderiza una exportación), una **prueba de estrés de una hora** con tu vídeo (`npm run test:stress`, **26/26**: 108.000 fotogramas exportados, sin deriva y con el sonido en sincronía) y
 **22/22 comprobaciones de GPU** en hardware real (RTX 4060 Laptop + Intel UHD) y **6/6 de metraje largo** (45 minutos),
 todas contra la compilación de desarrollo. Contra el ejecutable empaquetado
 y sin red: **129/129** con la v2.4.0-beta.1 (ninguna petición a la red).
+
+---
+
+## v4.0.0 — Editar por texto, y las voces de vuelta
+2026-12-15 · **lo que se investigó en Premiere y Resolve, y lo que de verdad cabía aquí**
+
+### Añadido
+
+- **Editar por texto.** Las palabras que dice un clip, listadas; eliges un
+  tramo y **esos segundos salen de la película** —imagen, sonido y las propias
+  palabras—, lo que venía detrás se cierra, y un solo deshacer lo devuelve
+  todo. Está en la pestaña **Subtítulos**, en la vista *Editar por texto*.
+  - Es lo que Premiere estrenó en septiembre de 2026 como **Paper Edit** y lo
+    que hace Descript entero. Para metraje hablado es otra forma de editar:
+    **lees** en lugar de rebobinar, y el corte cae entre palabras y no donde
+    estaba el cabezal.
+  - **Haz clic en una palabra y el cabezal va ahí.** Busca lo que se dijo
+    —varias palabras seguidas se buscan como la frase que son—. Y **quita las
+    muletillas** de una vez.
+  - **No es un editor de texto, y es a propósito.** Aquí nada se escribe ni se
+    reescribe: eso lo hace la lista de subtítulos de al lado, que cambia lo
+    que se lee, no la película. Esta vista solo **quita**, porque es la única
+    operación que tiene un significado honesto en el metraje: para una palabra
+    que nunca se dijo no hay fotograma que poner.
+  - No necesitó maquinaria nueva. La transcripción ya sabía **cuándo se dijo
+    cada palabra**, y la aplicación ya sabía **sacar rangos de fotogramas** de
+    un clip y su sonido enlazado cerrando el hueco (lo de *Quitar silencios*).
+    «Quitar muletillas» pasa a ser **el mismo corte** con la elección hecha por
+    una regla: una sola maquinaria en vez de dos.
+  - Comprobado de extremo a extremo con la aplicación hablando sola: dice una
+    frase, la transcribe con su propio motor de subtítulos, y el corte se
+    **mide** — **1,30 s elegidos, 1,30 s fuera**, cuatro palabras menos en los
+    subtítulos, y un deshacer que devuelve ambas cosas. 11/11 en la
+    aplicación, 11 pruebas unitarias del núcleo.
+  - De paso: cortar dos palabras seguidas ya no deja **una astilla de un
+    fotograma** de metraje entre los dos cortes.
+
+- **Mantener el tono de la voz al cambiar la velocidad.** Un clip a media
+  velocidad hablaba una octava más grave, y el propio código lo decía en un
+  comentario: «lo que hace Premiere con *Maintain Audio Pitch* desactivado».
+  Ahora hay un interruptor en la pestaña **Velocidad**.
+  - La corrección son exactamente `-12·log2(velocidad)` semitonos, por el
+    cambiador de tono, **en la reproducción y en la exportación**.
+  - Medido: un tono de 440 Hz a media velocidad da **220 Hz** con el
+    interruptor apagado y **436 Hz** encendido, **con la misma duración**.
+
+- **Dos efectos de los ocho que estrenó Premiere 27.0**: **desenfoque radial**
+  (barre *alrededor* de un punto, donde el de zoom barre *desde* él) y
+  **bisel**, que ilumina un borde para levantar un gráfico plano de la imagen.
+  Los otros seis ya estaban aquí con otro nombre.
+
+### Cambiado
+
+- **Vuelven las voces locales.** La v3.4.0 quitó Piper y Kokoro y dejó Azure
+  como única forma de hablar; sin clave, la aplicación se quedaba **muda**, y
+  así se publicó. Ahora están **las dieciséis voces del instalador otra vez**
+  —sin clave, sin cuenta y sin conexión— **y** las de Azure para quien tenga
+  clave. Nada del trabajo de Azure se perdió.
+  - Comprobado por los dos lados: **129/129** generando las dieciséis voces y
+    leyéndolas de vuelta con el motor de subtítulos, y **30/30** contra un
+    Azure suplantado.
+
+### Investigado y descartado
+
+Se miraron las notas oficiales de Adobe (Premiere 26.5 y 27.0) y la
+documentación de Blackmagic (Resolve 20 y 21), y se descartó lo que **no se
+puede hacer honestamente aquí**:
+
+- **Generar imagen, música o ambientes con IA** (Premiere 27.0), **Separate
+  Crosstalk**, **Generative Extend**, **Speech Generator** de Resolve: son
+  servicios en la nube o modelos que esta aplicación no lleva. Prometerlos sin
+  el modelo sería mentir.
+- **SuperScale 3× y 4×** (Resolve): necesita un modelo de escalado que habría
+  que descargar y licenciar.
+- **Multicam SmartSwitch por hablante** (Resolve 20): hace falta separar quién
+  habla, y el motor de transcripción de aquí no lo hace.
+- **Página de fotos y RAW** (Resolve 21): es otro programa dentro del
+  programa.
+- **Panel de asistente de IA** (Premiere 27.0 y Resolve 21.1): es una
+  conversación con un servicio, no una función del editor.
+
+### Problemas conocidos
+
+- **El tirón del 4K no se arregla decodificando más pequeño, y ahora se sabe
+  por qué.** Se revisó la especificación de WebCodecs: **no existe** ninguna
+  opción para decodificar a resolución reducida — `codedWidth` es el tamaño de
+  salida del decodificador y no hay campo para pedir menos. Los proxies no son
+  un apaño, son la vía; la aplicación los ofrece cuando nota el tartamudeo.
+- Las voces de Azure siguen necesitando internet y tu propia clave.
 
 ---
 
