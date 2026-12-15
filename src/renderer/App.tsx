@@ -68,6 +68,7 @@ import { useHistoryStore } from './store/useHistoryStore';
 import { TitleBar, type PanelKey } from './components/TitleBar/TitleBar';
 import { useProjectStore } from './store/useProjectStore';
 import { useIsDirty, useSessionStore } from './store/useSessionStore';
+import { LiveWorkspace } from './live/LiveWorkspace';
 import { t, useLanguageStore } from './i18n';
 import { notify } from './notifications/notifications';
 import { Toaster } from './notifications/Toaster';
@@ -964,6 +965,9 @@ export default function App(): JSX.Element {
 
         {/* The swap itself is a view transition (motion/viewTransition.ts), so this
             is a plain switch: the browser cross-fades the two states for us. */}
+        {/* Going live: its own workspace, over the editor (renderer/live). */}
+        {view === 'live' && <LiveWorkspace onClose={() => useSessionStore.getState().setView('editor')} />}
+
         {view === 'home' && (
           <div className="absolute inset-0 z-40">
             <Home

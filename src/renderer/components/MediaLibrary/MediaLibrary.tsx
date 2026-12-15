@@ -24,6 +24,7 @@ import { AudioLines,
   Smile,
   Music2,
   MonitorUp,
+  Radio,
   Sparkles,
   Captions,
   Frame,
@@ -648,6 +649,7 @@ export function MediaLibrary(): JSX.Element {
                 [
                   { label: tr('media.importFiles'), icon: Import, shortcut: keyLabel('Ctrl+I'), onSelect: handleImportClick },
                   { label: tr('capture.menu'), icon: MonitorUp, onSelect: () => useScreenRecordDialog.getState().show() },
+                  { label: tr('live.menu'), icon: Radio, onSelect: () => useSessionStore.getState().setView('live') },
                   ...(hasNativeBridge()
                     ? [{ label: tr('media.importFolder'), icon: FolderInput, onSelect: handleFolderClick }]
                     : []),

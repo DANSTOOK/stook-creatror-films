@@ -107,6 +107,11 @@ export const IPC = {
   stabilizeProgress: 'media:stabilize-progress',
   saveRecording: 'media:save-recording',
   captureSources: 'capture:sources',
+  liveStart: 'live:start',
+  liveWrite: 'live:write',
+  liveStop: 'live:stop',
+  liveRecordPath: 'live:record-path',
+  liveStatus: 'live:status',
   saveScreenRecording: 'capture:save',
   compoundTarget: 'compound:target',
   alignBySound: 'media:align-by-sound',
@@ -321,6 +326,36 @@ export interface CaptionProgressEvent {
   jobId: string;
   /** 0-1 through the transcription (the audio mix is the page's own progress). */
   fraction: number;
+}
+
+/* Going live ----------------------------------------------------------------- */
+
+/** What the page asks for when it goes live (main/live/StreamPipe.ts). */
+export interface StreamSettings {
+  /** rtmp://…, rtmps://… or srt://… - the service's ingest address. */
+  url: string;
+  /** The stream key. It goes one way: nothing sends it back to the page. */
+  key: string;
+  width: number;
+  height: number;
+  fps: number;
+  /** Video bitrate in kilobits a second. */
+  videoKbps: number;
+  audioKbps: number;
+  /** 'auto' picks the GPU's encoder and falls back to x264. */
+  encoder: 'auto' | 'nvenc' | 'amf' | 'qsv' | 'x264';
+  /** Keep a copy on disk at the same time, at this path. */
+  recordPath?: string;
+}
+
+/** How the stream is going, as ffmpeg itself reports it. */
+export interface StreamStatus {
+  live: boolean;
+  seconds: number;
+  kbps: number;
+  frames: number;
+  dropped: number;
+  error?: string;
 }
 
 /* Text to speech ------------------------------------------------------------- */
@@ -961,6 +996,17 @@ export interface FilmoraApi {
   saveRecording(name: string, webm: ArrayBuffer): Promise<string>;
   /** The screens and windows that can be recorded, each with a small picture of itself (a PNG data URL). */
   captureSources(): Promise<Array<{ id: string; name: string; kind: 'screen' | 'window'; thumbnail: string }>>;
+
+  /* Going live: one ffmpeg owned by the main process (main/live). */
+  /** Start sending; returns the encoder it chose. Refused while one is already live. */
+  liveStart?(settings: StreamSettings): Promise<{ encoder: string }>;
+  /** One piece of the recording, straight into the encoder. */
+  liveWrite?(chunk: ArrayBuffer): Promise<void>;
+  /** Stop sending and let the encoder finish what it holds. */
+  liveStop?(): Promise<void>;
+  /** Where a kept copy of a stream would be written. */
+  liveRecordPath?(name: string): Promise<string>;
+  onLiveStatus?(listener: (status: StreamStatus) => void): () => void;
   /**
    * A screen or webcam recording (WebM from MediaRecorder), kept in the app's
    * folder as an MP4 that edits like any footage (H.264 at a steady 30 fps,

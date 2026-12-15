@@ -13,7 +13,7 @@ import { t } from '@renderer/i18n';
  * came from, and whether it has been saved since.
  */
 
-export type AppView = 'home' | 'editor';
+export type AppView = 'home' | 'editor' | 'live';
 export type SaveChoice = 'save' | 'discard' | 'cancel';
 
 interface SessionState {

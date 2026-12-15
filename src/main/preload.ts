@@ -15,6 +15,7 @@ import {
   type CaptionModelProgress,
   type CaptionProgressEvent,
   type CaptionTranscribeResult,
+  type StreamStatus,
   type TtsEngineStatus,
   type TtsVoiceProgress,
   type TtsProgressEvent,
@@ -274,6 +275,19 @@ const api: FilmoraApi = {
   captionsSaveFile: (suggestedName, srt, vtt) => ipcRenderer.invoke(IPC.captionsSaveFile, suggestedName, srt, vtt) as Promise<string | null>,
   captionsWriteSidecar: (videoPath, format, contents, tag) => ipcRenderer.invoke(IPC.captionsWriteSidecar, videoPath, format, contents, tag) as Promise<string>,
   captionsWriteTemp: (srt) => ipcRenderer.invoke(IPC.captionsWriteTemp, srt) as Promise<string>,
+
+  // Going live. The key goes one way only: in with the settings, never back.
+  liveStart: (settings) => ipcRenderer.invoke(IPC.liveStart, settings) as Promise<{ encoder: string }>,
+  liveWrite: (chunk) => ipcRenderer.invoke(IPC.liveWrite, chunk) as Promise<void>,
+  liveStop: () => ipcRenderer.invoke(IPC.liveStop) as Promise<void>,
+  liveRecordPath: (name) => ipcRenderer.invoke(IPC.liveRecordPath, name) as Promise<string>,
+  onLiveStatus(listener) {
+    const handler = (_event: unknown, status: StreamStatus): void => listener(status);
+    ipcRenderer.on(IPC.liveStatus, handler);
+    return () => {
+      ipcRenderer.off(IPC.liveStatus, handler);
+    };
+  },
 
   ttsStatus: () => ipcRenderer.invoke(IPC.ttsStatus) as Promise<TtsEngineStatus>,
   ttsVoiceDownload: (id) => ipcRenderer.invoke(IPC.ttsVoiceDownload, id) as Promise<TtsEngineStatus>,
