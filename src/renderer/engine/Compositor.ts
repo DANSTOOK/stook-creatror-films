@@ -8,7 +8,7 @@ import { evaluateTransform } from './KeyframeEvaluator';
 import { titleTransformAt, type TitleGeometry } from '@renderer/text/geometry';
 import { REVEAL_ALL, WIPE_SOFTNESS } from '@renderer/text/animation';
 import { captionOffsets } from '@renderer/captions/captionStack';
-import { cdlOf, DEFAULT_PIVOT } from '@renderer/color/grade';
+import { cdlOf, qualifierActive, DEFAULT_PIVOT } from '@renderer/color/grade';
 import { bakeCurves, CURVE_ROWS, CURVE_SIZE, type BakedCurves } from '@renderer/color/curves';
 import type { GradeCurves } from '@shared/types';
 import { FULLSCREEN_MATRIX, GLProgram, RenderTarget, makeQuadMatrix } from './GLProgram';
@@ -856,6 +856,19 @@ export class Compositor {
           program.set('u_vignetteSize', vignette.size);
           program.set('u_vignetteRoundness', vignette.roundness);
           program.set('u_vignetteFeather', vignette.feather);
+        }
+
+        // Where the grade lands (color/grade.ts, qualifierMask).
+        const qualifier = grading.qualifier;
+        program.set("u_qualifierActive", qualifierActive(qualifier));
+        if (qualifier) {
+          program.set("u_qualifierHue", qualifier.hue);
+          program.set("u_qualifierHueWidth", qualifier.hueWidth);
+          program.set("u_qualifierSat", new Float32Array([qualifier.satLow, qualifier.satHigh]));
+          program.set("u_qualifierLuma", new Float32Array([qualifier.lumaLow, qualifier.lumaHigh]));
+          program.set("u_qualifierSoftness", qualifier.softness);
+          program.set("u_qualifierInvert", qualifier.invert);
+          program.set("u_qualifierShowMask", qualifier.showMask);
         }
 
         // Pixel art keeps its exact palette: no noise between its levels.

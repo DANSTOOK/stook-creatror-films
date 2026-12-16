@@ -1,4 +1,4 @@
-import type { ColorGradingConfig, VignetteConfig } from '@shared/types';
+import type { ColorGradingConfig, HslQualifier, VignetteConfig } from '@shared/types';
 import { applyCurves, bakeCurves, normalizeCurves } from './curves';
 
 /**
@@ -146,7 +146,103 @@ export function normalizeGrading(grading: Partial<ColorGradingConfig> | undefine
     offset: wheel(source.offset),
     curves: normalizeCurves(source.curves),
     vignette: normalizeVignette(source.vignette),
+    // Only when there is one. A grade from before the qualifier existed does
+    // not grow a field it never had - which keeps a saved project the same
+    // shape it was, and what is written to disk no larger.
+    ...(source.qualifier ? { qualifier: normalizeQualifier(source.qualifier) } : {}),
   };
+}
+
+/* The qualifier --------------------------------------------------------- */
+
+export const neutralQualifier = (): HslQualifier => ({
+  enabled: false,
+  hue: 0,
+  hueWidth: 0.08,
+  satLow: 0.15,
+  satHigh: 1,
+  lumaLow: 0,
+  lumaHigh: 1,
+  softness: 0.12,
+  invert: false,
+  showMask: false,
+});
+
+export function normalizeQualifier(qualifier: Partial<HslQualifier> | undefined): HslQualifier {
+  const source = qualifier ?? {};
+  const clampTo = (value: unknown, low: number, high: number, fallback: number): number =>
+    Math.min(high, Math.max(low, finite(value, fallback)));
+  return {
+    enabled: source.enabled === true,
+    hue: ((finite(source.hue, 0) % 1) + 1) % 1,
+    hueWidth: clampTo(source.hueWidth, 0, 0.5, 0.08),
+    satLow: clampTo(source.satLow, 0, 1, 0.15),
+    satHigh: clampTo(source.satHigh, 0, 1, 1),
+    lumaLow: clampTo(source.lumaLow, 0, 1, 0),
+    lumaHigh: clampTo(source.lumaHigh, 0, 1, 1),
+    softness: clampTo(source.softness, 0, 1, 0.12),
+    invert: source.invert === true,
+    showMask: source.showMask === true,
+  };
+}
+
+/** Whether a qualifier is doing anything - an untouched one costs no shader work. */
+export const qualifierActive = (qualifier: HslQualifier | undefined): boolean => qualifier?.enabled === true;
+
+/** Hue is a circle: the distance between two hues is the shorter way round. */
+export function hueDistance(a: number, b: number): number {
+  const apart = Math.abs(((a - b) % 1) + 1) % 1;
+  return Math.min(apart, 1 - apart);
+}
+
+const band = (value: number, low: number, high: number, soft: number): number => {
+  const edge = Math.max(soft, 1e-4);
+  // Inside the band it is 1, and it falls off over `soft` outside each edge.
+  const rising = Math.min(1, Math.max(0, (value - (low - edge)) / edge));
+  const falling = Math.min(1, Math.max(0, (high + edge - value) / edge));
+  const smooth = (x: number): number => x * x * (3 - 2 * x);
+  return smooth(rising) * smooth(falling);
+};
+
+/**
+ * How much of a pixel the qualifier takes, 0..1 - the matte.
+ *
+ * The three axes are measured on the picture as it ARRIVES, before this
+ * clip's grade: a qualifier that read the graded picture would move its own
+ * key as the grade was dialled in, which is the one thing that makes a
+ * secondary unusable. Each axis is 1 inside its band and falls off smoothly
+ * over `softness` outside it, and the three are multiplied: a pixel has to
+ * satisfy all three to be taken.
+ *
+ * Hue is wrapped (it is a circle) and, where the hue band is narrower than
+ * the whole circle, grey pixels are let go: the hue of something with no
+ * colour in it is noise. Opening the hue width all the way is how a grey or
+ * a brightness alone is keyed.
+ *
+ * This mirrors the GLSL in engine/shaders/ColorGrading.glsl, which is what
+ * actually runs; the tests hold the two to the same numbers.
+ */
+export function qualifierMask(r: number, g: number, b: number, qualifier: HslQualifier): number {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  const saturation = max <= 0 ? 0 : chroma / max;
+  const luma = KR * r + KG * g + KB * b;
+  let hue = 0;
+  if (chroma > 0) {
+    if (max === r) hue = ((g - b) / chroma) / 6;
+    else if (max === g) hue = (2 + (b - r) / chroma) / 6;
+    else hue = (4 + (r - g) / chroma) / 6;
+    hue = ((hue % 1) + 1) % 1;
+  }
+  const soft = qualifier.softness;
+  const wide = qualifier.hueWidth >= 0.5;
+  const hueWeight = wide
+    ? 1
+    : band(hueDistance(hue, qualifier.hue), 0, qualifier.hueWidth, soft * 0.5) * Math.min(1, saturation / 0.08);
+  const mask = hueWeight * band(saturation, qualifier.satLow, qualifier.satHigh, soft) * band(luma, qualifier.lumaLow, qualifier.lumaHigh, soft);
+  const taken = Math.min(1, Math.max(0, mask));
+  return qualifier.invert ? 1 - taken : taken;
 }
 
 /* The vignette ------------------------------------------------------------ */
@@ -227,6 +323,16 @@ export function gradePixel(
   if (grading.curves) {
     const baked = bakeCurves(grading.curves);
     if (baked.levelsActive || baked.versusActive) color = applyCurves(color, baked);
+  }
+
+  // Where the grade lands: the qualifier, in the same place the shader has
+  // it - after the look, before the vignette, which it does not gate.
+  const qualifier = grading.qualifier;
+  if (qualifierActive(qualifier)) {
+    const straight = rgb.map(clamp01) as Rgb;
+    const matte = qualifierMask(straight[0], straight[1], straight[2], qualifier!);
+    if (qualifier!.showMask) return [matte, matte, matte];
+    color = color.map((value, index) => straight[index] + (value - straight[index]) * matte) as Rgb;
   }
 
   // (The reference leaves the LUT out.) Then the vignette, then the clamp.

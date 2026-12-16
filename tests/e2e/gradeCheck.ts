@@ -2,7 +2,7 @@ import type { ColorGradingConfig, CubeLUT, GradeCurves } from '@shared/types';
 import { FULLSCREEN_MATRIX, GLProgram, RenderTarget } from '@renderer/engine/GLProgram';
 import { Compositor } from '@renderer/engine/Compositor';
 import { createLUTTexture } from '@renderer/engine/LUTLoader';
-import { cdlOf, gradePixel, normalizeGrading, type Rgb } from '@renderer/color/grade';
+import { cdlOf, gradePixel, neutralQualifier, normalizeGrading, qualifierActive, type Rgb } from '@renderer/color/grade';
 import { bakeCurves, CURVE_ROWS, CURVE_SIZE, neutralCurves } from '@renderer/color/curves';
 import { createClip, createEmptyProject } from '@renderer/store/types';
 import baseVertexSource from '@renderer/engine/shaders/BaseVertex.glsl?raw';
@@ -164,6 +164,17 @@ export async function runGradeCheck(): Promise<GradeCheckResult> {
       program.set('u_levelCurvesActive', baked.levelsActive);
       program.set('u_versusCurvesActive', baked.versusActive);
       if (baked.levelsActive || baked.versusActive) program.setTexture('u_curveTexture', curveTexture(grading.curves), 2);
+      const qualifier = grading.qualifier;
+      program.set('u_qualifierActive', qualifierActive(qualifier));
+      if (qualifier) {
+        program.set('u_qualifierHue', qualifier.hue);
+        program.set('u_qualifierHueWidth', qualifier.hueWidth);
+        program.set('u_qualifierSat', new Float32Array([qualifier.satLow, qualifier.satHigh]));
+        program.set('u_qualifierLuma', new Float32Array([qualifier.lumaLow, qualifier.lumaHigh]));
+        program.set('u_qualifierSoftness', qualifier.softness);
+        program.set('u_qualifierInvert', qualifier.invert);
+        program.set('u_qualifierShowMask', qualifier.showMask);
+      }
       program.set('u_vignetteActive', grading.vignette.amount !== 0);
       program.set('u_vignetteAmount', grading.vignette.amount);
       program.set('u_vignetteSize', grading.vignette.size);
@@ -258,6 +269,25 @@ export async function runGradeCheck(): Promise<GradeCheckResult> {
       { name: 'Hue vs Sat: blues out', grading: { ...neutral, curves: curvesWith({ hueVsSat: [{ x: 0.2, y: 0 }, { x: 2 / 3, y: -0.8 }, { x: 0.9, y: 0 }] }) } },
       { name: 'Hue vs Luma: greens down', grading: { ...neutral, curves: curvesWith({ hueVsLuma: [{ x: 0.1, y: 0 }, { x: 1 / 3, y: -0.2 }, { x: 0.55, y: 0 }] }) } },
       { name: 'Luma vs Sat: shadows grey', grading: { ...neutral, curves: curvesWith({ lumaVsSat: [{ x: 0, y: -1 }, { x: 0.4, y: 0 }, { x: 1, y: 0.3 }] }) } },
+      // The qualifier: the grade held back to a band of hue, of saturation,
+      // of brightness - and the matte itself, which is what the eye sets it up
+      // with. The same reference, so the shader cannot drift from it.
+      {
+        name: 'qualifier: reds only, colour out',
+        grading: { ...neutral, saturation: 0, qualifier: { ...neutralQualifier(), enabled: true, hue: 0, hueWidth: 0.08, satLow: 0.2, softness: 0.1 } },
+      },
+      {
+        name: 'qualifier: highlights only, hue left open',
+        grading: { ...neutral, exposure: -0.6, qualifier: { ...neutralQualifier(), enabled: true, hueWidth: 0.5, satLow: 0, lumaLow: 0.7, softness: 0.05 } },
+      },
+      {
+        name: 'qualifier: everything but the greens, softly',
+        grading: { ...neutral, ...wheels, qualifier: { ...neutralQualifier(), enabled: true, hue: 1 / 3, hueWidth: 0.12, satLow: 0.25, softness: 0.4, invert: true } },
+      },
+      {
+        name: 'qualifier: the matte itself',
+        grading: { ...neutral, saturation: 0, qualifier: { ...neutralQualifier(), enabled: true, hue: 2 / 3, hueWidth: 0.1, satLow: 0.2, softness: 0.25, showMask: true } },
+      },
       {
         name: 'curves + wheels + sliders together',
         grading: {

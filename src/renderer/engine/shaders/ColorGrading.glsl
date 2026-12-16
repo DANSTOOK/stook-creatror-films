@@ -48,6 +48,19 @@ uniform float u_lutSize;       // Edge length of the LUT cube
 uniform vec3 u_lutDomainMin;
 uniform vec3 u_lutDomainMax;
 
+// The HSL qualifier (color/grade.ts, qualifierMask): the grade lands only
+// where the picture AS IT ARRIVES falls inside a band of hue, saturation and
+// brightness. Read before the grade on purpose - a qualifier that read the
+// graded picture would move its own key as the grade was dialled in.
+uniform bool u_qualifierActive;
+uniform float u_qualifierHue;
+uniform float u_qualifierHueWidth;
+uniform vec2 u_qualifierSat;   // low, high
+uniform vec2 u_qualifierLuma;  // low, high
+uniform float u_qualifierSoftness;
+uniform bool u_qualifierInvert;
+uniform bool u_qualifierShowMask;
+
 const vec3 LUMA_REC709 = vec3(0.2126, 0.7152, 0.0722);
 
 vec3 srgbToLinear(vec3 c) {
@@ -139,12 +152,41 @@ vec3 applyLUT(vec3 color) {
     return texture(u_lutTexture, uvw).rgb;
 }
 
+// A band: 1 inside low..high, fading away over soft outside each edge.
+float band(float value, float low, float high, float soft) {
+    float edge = max(soft, 1e-4);
+    return smoothstep(0.0, 1.0, clamp((value - (low - edge)) / edge, 0.0, 1.0))
+         * smoothstep(0.0, 1.0, clamp(((high + edge) - value) / edge, 0.0, 1.0));
+}
+
+// How much of a pixel the qualifier takes, 0..1. Mirrors qualifierMask in
+// color/grade.ts, which the tests hold to the same numbers.
+float qualifierMatte(vec3 straight) {
+    vec3 hsv = rgbToHsv(straight);
+    float luma = dot(straight, LUMA_REC709);
+    // Hue is a circle: the distance is the shorter way round. With the band
+    // open all the way the hue is not a condition at all, which is how a grey
+    // or a brightness alone is keyed; otherwise grey pixels are let go,
+    // because the hue of something with no colour in it is noise.
+    float apart = abs(fract(hsv.x - u_qualifierHue));
+    float distance = min(apart, 1.0 - apart);
+    float hueWeight = u_qualifierHueWidth >= 0.5
+        ? 1.0
+        : band(distance, 0.0, u_qualifierHueWidth, u_qualifierSoftness * 0.5) * min(1.0, hsv.y / 0.08);
+    float matte = hueWeight
+        * band(hsv.y, u_qualifierSat.x, u_qualifierSat.y, u_qualifierSoftness)
+        * band(luma, u_qualifierLuma.x, u_qualifierLuma.y, u_qualifierSoftness);
+    matte = clamp(matte, 0.0, 1.0);
+    return u_qualifierInvert ? 1.0 - matte : matte;
+}
 void main() {
     vec4 texColor = texture(u_inputTexture, v_texCoord);
 
     // Grading runs on straight (non-premultiplied) alpha so that transparent
     // sprite edges keep their true color instead of drifting toward black.
-    vec3 color = srgbToLinear(clamp(texColor.rgb, 0.0, 1.0));
+    vec3 straight = clamp(texColor.rgb, 0.0, 1.0);
+    vec3 color = srgbToLinear(straight);
+    float matte = u_qualifierActive ? qualifierMatte(straight) : 1.0;
 
     color *= exp2(u_exposure);
     color = applyWhiteBalance(color, u_temperature, u_tint);
@@ -187,6 +229,16 @@ void main() {
     // the one clamp is at the very end.
     if (u_lutEnabled) {
         color = mix(color, applyLUT(color), clamp(u_lutIntensity, 0.0, 1.0));
+    }
+
+    // Only where the qualifier says. The vignette below is NOT gated by it:
+    // it darkens the frame, not a colour, and Lumetri places it the same way.
+    if (u_qualifierActive) {
+        if (u_qualifierShowMask) {
+            fragColor = vec4(vec3(matte), texColor.a);
+            return;
+        }
+        color = mix(straight, color, matte);
     }
 
     // The vignette, after the look, as Lumetri places it.

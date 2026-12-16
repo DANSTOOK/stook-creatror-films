@@ -93,6 +93,33 @@ export interface VignetteConfig {
   feather: number;
 }
 
+/**
+ * The HSL qualifier: where a grade lands.
+ *
+ * A secondary, as every colour tool has one - Resolve calls it the Qualifier,
+ * Premiere HSL Secondary. The grade applies only where the picture, as it
+ * arrives, falls inside a band of hue, of saturation and of brightness: the
+ * red of a jacket, the green of grass, the highlights alone. Showing the
+ * matte on screen in black and white is the only sane way to set one up.
+ */
+export interface HslQualifier {
+  enabled: boolean;
+  /** The hue at the middle of the band, 0-1 round the circle. */
+  hue: number;
+  /** Half the width of the hue band, 0-0.5. At 0.5 every hue is taken: a grey or a brightness is keyed that way. */
+  hueWidth: number;
+  satLow: number;
+  satHigh: number;
+  lumaLow: number;
+  lumaHigh: number;
+  /** How far outside each edge the matte fades away, 0-1. */
+  softness: number;
+  /** Everything BUT the band. */
+  invert: boolean;
+  /** Show the matte instead of the picture. */
+  showMask: boolean;
+}
+
 export interface ColorGradingConfig {
   enabled: boolean;
   exposure: number; // -2.0 to 2.0
@@ -126,6 +153,11 @@ export interface ColorGradingConfig {
   /** Shown in the inspector so a loaded look is identifiable. */
   lutName?: string;
   lutIntensity: number; // 0.0 to 1.0
+  /**
+   * Where this grade lands (HslQualifier). Absent means everywhere, which is
+   * what every project saved before the qualifier existed means.
+   */
+  qualifier?: HslQualifier;
 }
 
 /** Green / blue screen removal, applied before masking. */

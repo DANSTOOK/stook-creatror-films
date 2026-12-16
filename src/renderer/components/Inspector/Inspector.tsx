@@ -22,7 +22,7 @@ import { useProjectStore, type NumberProperty, type VectorProperty } from '@rend
 import { ColorWheels, neutralWheels, type WheelMode } from './ColorWheels';
 import { CurveEditor } from './CurveEditor';
 import { LEVEL_CURVES, OFFSET_CURVES, neutralCurve, type LevelCurve, type OffsetCurve } from '@renderer/color/curves';
-import { neutralVignette } from '@renderer/color/grade';
+import { neutralQualifier, neutralVignette } from '@renderer/color/grade';
 import { NumberRow, PairRow, Section, SliderRow, SwitchRow, type SectionProps } from './rows';
 import { SpeechCard } from './SpeechCard';
 import { TitleTab } from './TitleTab';
@@ -852,6 +852,7 @@ export function Inspector(): JSX.Element {
   const setGrading = (patch: Partial<typeof grading>, control: string | false = 'basic'): void =>
     updateClip(clip.id, { colorGrading: { ...grading, enabled: true, ...patch } }, control ? `grade:${clip.id}:${control}` : undefined);
   const basicDefaults = DEFAULTS.colorGrading;
+  const qualifier = grading.qualifier ?? neutralQualifier();
   const colorTab = (
     <>
       <Section
@@ -1078,6 +1079,27 @@ export function Inspector(): JSX.Element {
             </ul>
           )}
         </div>
+      </Section>
+
+      {/* Where the grade lands: the qualifier, before the vignette - which it
+          does not gate, the same order the shader has. */}
+      <Section
+        {...sectionProps('qualifier')}
+        title={t('qualifier.title')}
+        enabled={qualifier.enabled}
+        onEnabledChange={(enabled) => setGrading({ qualifier: { ...qualifier, enabled, showMask: enabled ? qualifier.showMask : false } }, 'qualifier-on')}
+        onReset={() => updateClip(clip.id, { colorGrading: { ...grading, qualifier: { ...neutralQualifier(), enabled: qualifier.enabled } } })}
+      >
+        <p className="px-0.5 pb-1 text-[10px] leading-relaxed text-slate-500">{t('qualifier.hint')}</p>
+        <SliderRow label={t('qualifier.hue')} value={qualifier.hue} onChange={(hue) => setGrading({ qualifier: { ...qualifier, hue } }, 'qualifier-hue')} />
+        <SliderRow label={t('qualifier.hueWidth')} value={qualifier.hueWidth} max={0.5} onChange={(hueWidth) => setGrading({ qualifier: { ...qualifier, hueWidth } }, 'qualifier-hue-width')} />
+        <SliderRow label={t('qualifier.satLow')} value={qualifier.satLow} onChange={(satLow) => setGrading({ qualifier: { ...qualifier, satLow, satHigh: Math.max(satLow, qualifier.satHigh) } }, 'qualifier-sat-low')} />
+        <SliderRow label={t('qualifier.satHigh')} value={qualifier.satHigh} onChange={(satHigh) => setGrading({ qualifier: { ...qualifier, satHigh, satLow: Math.min(satHigh, qualifier.satLow) } }, 'qualifier-sat-high')} />
+        <SliderRow label={t('qualifier.lumaLow')} value={qualifier.lumaLow} onChange={(lumaLow) => setGrading({ qualifier: { ...qualifier, lumaLow, lumaHigh: Math.max(lumaLow, qualifier.lumaHigh) } }, 'qualifier-luma-low')} />
+        <SliderRow label={t('qualifier.lumaHigh')} value={qualifier.lumaHigh} onChange={(lumaHigh) => setGrading({ qualifier: { ...qualifier, lumaHigh, lumaLow: Math.min(lumaHigh, qualifier.lumaLow) } }, 'qualifier-luma-high')} />
+        <SliderRow label={t('qualifier.softness')} value={qualifier.softness} onChange={(softness) => setGrading({ qualifier: { ...qualifier, softness } }, 'qualifier-softness')} />
+        <SwitchRow label={t('qualifier.invert')} checked={qualifier.invert} testId="qualifier-invert" onChange={(invert) => setGrading({ qualifier: { ...qualifier, invert } }, false)} />
+        <SwitchRow label={t('qualifier.showMask')} checked={qualifier.showMask} testId="qualifier-show-mask" onChange={(showMask) => setGrading({ qualifier: { ...qualifier, showMask, enabled: true } }, false)} />
       </Section>
 
       {/* The vignette, after the look, as Lumetri orders them. */}
