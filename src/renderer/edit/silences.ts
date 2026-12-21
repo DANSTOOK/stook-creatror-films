@@ -67,8 +67,10 @@ export function silenceRanges(clip: Clip, silences: ReadonlyArray<{ start: numbe
  * linked to it), and every clip after each range on those clips' tracks
  * moved back by its length. A clip a range runs through is cut either side
  * and the piece inside dropped; the pieces after a cut are linked to each
- * other, as a razor cut leaves them. Returns the clips and how many frames
- * came out.
+ * other, as a razor cut leaves them. A range that falls in a gap cuts
+ * nothing and still closes it up, which is how the whole-timeline pass
+ * (edit/timelineSilences.ts) takes the empty stretches out. Returns the clips
+ * and how many frames came out.
  */
 export function removeRanges(clips: Record<string, Clip>, group: readonly string[], ranges: readonly FrameRange[]): { clips: Record<string, Clip>; removed: number } {
   let next = { ...clips };
@@ -81,14 +83,12 @@ export function removeRanges(clips: Record<string, Clip>, group: readonly string
     const length = range.to - range.from;
     if (length <= 0) continue;
     const rights: Clip[] = [];
-    let cut = false;
     for (const id of [...members]) {
       const clip = next[id];
       if (!clip) continue;
       const start = clip.startFrame;
       const end = clipEndFrame(clip);
       if (end <= range.from || start >= range.to) continue;
-      cut = true;
       delete next[id];
       members.delete(id);
       if (start < range.from) {
@@ -103,7 +103,6 @@ export function removeRanges(clips: Record<string, Clip>, group: readonly string
         if (halves) rights.push(halves[1]);
       }
     }
-    if (!cut) continue;
     for (const right of regroupCopies(rights)) {
       next[right.id] = right;
       members.add(right.id);

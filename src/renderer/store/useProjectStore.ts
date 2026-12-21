@@ -562,6 +562,12 @@ interface ProjectStore {
    * (edit/silences.ts). One undo step. Returns how many frames came out.
    */
   removeClipRanges(clipId: string, ranges: readonly FrameRange[], label?: string): number;
+  /**
+   * Take `ranges` out of EVERY track at once, closing up what follows:
+   * "Remove silences from the whole timeline" (edit/timelineSilences.ts).
+   * One undo step. Returns how many frames came out.
+   */
+  removeTimelineRanges(ranges: readonly FrameRange[]): number;
   /** Cut a clip and the clips linked to it at each of `frames`: "Split at scene changes" (edit/scenes.ts). One undo step. Returns the pieces. */
   splitClipAtFrames(clipId: string, frames: readonly number[]): number;
   /** Beat markers at `frames` (edit/beats.ts), one undo step; `replace` takes the old beat markers away first. */
@@ -2425,6 +2431,20 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     let removed = 0;
     get().transact(label, (current) => {
       const result = removeRanges(current.clips, group, ranges);
+      removed = result.removed;
+      return { ...current, clips: result.clips };
+    });
+    set({ ui: { ...get().ui, selectedClipIds: [] } });
+    return removed;
+  },
+
+  removeTimelineRanges(ranges) {
+    if (ranges.length === 0) return 0;
+    let removed = 0;
+    get().transact('Remove silences', (current) => {
+      // Every clip is in the group: the cut lands on all of them, and every
+      // track closes up by the same amount, so nothing goes out of sync.
+      const result = removeRanges(current.clips, Object.keys(current.clips), ranges);
       removed = result.removed;
       return { ...current, clips: result.clips };
     });

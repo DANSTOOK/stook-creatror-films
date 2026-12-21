@@ -559,6 +559,7 @@ export type MenuCommand =
   | 'fontLicenses'
   | 'detachAudio'
   | 'rejoinAudio'
+  | 'removeSilences'
   | 'loopPlayback';
 
 /** What the page tells the menu, so it can label, tick and grey its items. */

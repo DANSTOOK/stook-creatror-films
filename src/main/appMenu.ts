@@ -120,6 +120,9 @@ export function buildMenuTemplate(
       command('menu.generateCaptions', 'generateCaptions', { enabled: inEditor }),
       command('menu.textToSpeech', 'textToSpeech', { enabled: inEditor }),
       { type: 'separator' },
+      // Across every track at once, as Resolve's Ripple Delete Silence is.
+      command('menu.removeSilences', 'removeSilences', { enabled: inEditor }),
+      { type: 'separator' },
       command('menu.importCaptions', 'importCaptions', { enabled: inEditor }),
       command('menu.exportCaptions', 'exportCaptions', { enabled: inEditor }),
     ],

@@ -662,6 +662,9 @@ export default function App(): JSX.Element {
       case 'detachAudio':
         detachSelectionAudio();
         return;
+      case 'removeSilences':
+        useSilenceDialogStore.getState().showTimeline();
+        return;
       case 'rejoinAudio':
         rejoinSelectionAudio();
         return;

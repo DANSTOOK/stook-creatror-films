@@ -46,6 +46,13 @@ async function main() {
     '-f', 'lavfi', '-i', "aevalsrc='0.5*sin(2*PI*440*t)*(between(t,0,1)+between(t,2,3)+between(t,4.5,5.5))':s=48000:d=5.5",
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', video,
   ]);
+  // Music under the talk, playing without a break for its first 3.5 s.
+  const music = join(work, 'music.wav');
+  execFileSync(ffmpeg, [
+    '-y', '-v', 'error',
+    '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*220*t)':s=48000:d=3.5",
+    music,
+  ]);
 
   const app = await electron.launch({
     args: [`--user-data-dir=${join(work, `profile-${process.pid}-${Date.now()}`)}`, join(root, 'dist-electron/main/index.js')],
@@ -146,6 +153,65 @@ async function main() {
     const inSync = pics.length === 3 && sounds.length === 3 && pics.every((p, i) => p.start === sounds[i].start && p.length === sounds[i].length && p.offset === sounds[i].offset && p.link && p.link === sounds[i].link);
     check('picture and sound are cut alike, piece by piece linked and in sync', inSync, JSON.stringify(both.map((p) => [p.track, p.start, p.length, p.link ? p.link.slice(-4) : null])));
     await shot(window, 'after.png');
+
+    console.log('4. the whole timeline, with music under the talk');
+    await app.evaluate(({ dialog }, files) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: files }); }, [music]);
+    await window.getByRole('button', { name: 'Import', exact: true }).click();
+    await window.waitForFunction(() => window.__scfStore.getState().assets.length === 2, null, { timeout: 60_000 });
+    // A fresh timeline: the talk on the picture track, the music under it.
+    await window.evaluate(() => {
+      const s = window.__scfStore.getState();
+      s.removeClips(Object.keys(s.project.clips));
+      const state = window.__scfStore.getState();
+      const video = state.project.tracks.find((t) => t.type === 'video');
+      const audio = state.project.tracks.find((t) => t.type === 'audio');
+      const talk = state.assets.find((a) => a.uri.endsWith('.mp4') || a.name.includes('talk')) ?? state.assets[0];
+      const song = state.assets.find((a) => a !== talk);
+      window.__scfStore.getState().addAssetToTimeline(talk, video.id, 0);
+      window.__scfStore.getState().addAssetToTimeline(song, audio.id, 0);
+      window.__scfStore.getState().selectClips([]);
+    });
+    await sleep(500);
+    const before4 = await pieces();
+    await window.evaluate(() => window.filmora.appMenuInvoke('removeSilences'));
+    await window.getByTestId('silence-dialog').waitFor({ state: 'visible', timeout: 5_000 });
+    await window.waitForFunction(() => /found|No silences|could not/.test(document.querySelector('[data-testid="silence-status"]')?.textContent ?? ''), null, { timeout: 60_000 });
+    const status4 = (await window.getByTestId('silence-status').innerText()).trim();
+    const marks4 = await window.getByTestId('silence-preview').locator('span').count();
+    // The talk pauses twice (1-2 s and 3-4.5 s). The music covers the first
+    // whole, and the second until 3.5 s, so only 3.5-4.38 s is quiet anywhere.
+    check('the pause the music plays under is kept: one stretch, not two', marks4 === 1 && /^1 silences found: 0\.[89]\d? s of 5\.5 s will come out\.$/.test(status4), `${status4} | ${marks4} marked`);
+    await shot(window, 'timeline-dialog.png');
+
+    // A locked track must say so rather than be dragged along by the ripple.
+    // The music ends at the cut and so never moves; the picture runs past it.
+    await window.evaluate(() => {
+      const s = window.__scfStore.getState();
+      s.updateTrack(s.project.tracks.find((t) => t.type === "video").id, { locked: true });
+    });
+    await sleep(400);
+    const warned = await window.getByTestId('silence-locked').count();
+    const stopped = await window.getByTestId('silence-apply').isDisabled();
+    check('a locked track stops the cut and is named', warned === 1 && stopped, `warning ${warned}, apply disabled ${stopped}`);
+    await window.evaluate(() => {
+      const s = window.__scfStore.getState();
+      s.updateTrack(s.project.tracks.find((t) => t.type === "video").id, { locked: false });
+    });
+    await sleep(400);
+
+    await window.getByTestId('silence-apply').click();
+    await sleep(600);
+    const after4 = await pieces();
+    const pic4 = after4.filter((p) => p.track === 'video');
+    const snd4 = after4.filter((p) => p.track === 'audio');
+    const cutAt = pic4.length === 2 && pic4[0].start === 0 && pic4[1].start === pic4[0].length;
+    // The music was over before the cut, so it is left whole and where it was.
+    const musicWhole = snd4.length === 1 && snd4[0].start === 0 && snd4[0].length === before4.find((p) => p.track === 'audio').length;
+    check('the picture is cut there and closed up, and the music is untouched', cutAt && musicWhole, JSON.stringify(after4.map((p) => [p.track, p.start, p.length])));
+    const total4 = Math.max(...after4.map((p) => p.start + p.length));
+    const was4 = Math.max(...before4.map((p) => p.start + p.length));
+    check('the timeline is shorter by what came out', was4 - total4 >= 24 && was4 - total4 <= 28, `${was4} -> ${total4} frames`);
+    await shot(window, 'timeline-after.png');
 
     check('no errors in the console', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
