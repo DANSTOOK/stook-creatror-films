@@ -114,7 +114,29 @@ export type WindowSizeClass = 'compact' | 'medium' | 'expanded';
 export const MEDIUM_WINDOW_PX = 600;
 export const EXPANDED_WINDOW_PX = 840;
 
-export function windowSizeClass(windowWidth: number): WindowSizeClass {
+/**
+ * Android publishes a height class too, and it is not decoration.
+ *
+ * A phone on its side measures about 832 by 384: wide enough to pass for a
+ * tablet by width alone, and far too short to stack a picture over a timeline.
+ * Judged on width only, the editor opened the Library, the Inspector and the
+ * Mixer at once on top of 384 px, the picture was left about 40 px tall, and
+ * its empty card spilled out over the title bar - which is exactly what the
+ * first APK did on a real phone.
+ *
+ * 480dp is Android's own line for compact height, used here as it is rather
+ * than a number invented for this app.
+ */
+export const COMPACT_HEIGHT_PX = 480;
+
+/**
+ * The class of a window, by both of its sides.
+ *
+ * `windowHeight` is optional so a caller that only has the width still gets
+ * the old answer; passing it is what makes a phone held sideways compact.
+ */
+export function windowSizeClass(windowWidth: number, windowHeight = 0): WindowSizeClass {
+  if (windowHeight > 0 && windowHeight < COMPACT_HEIGHT_PX) return 'compact';
   if (!(windowWidth > 0) || windowWidth >= EXPANDED_WINDOW_PX) return 'expanded';
   return windowWidth >= MEDIUM_WINDOW_PX ? 'medium' : 'compact';
 }
@@ -145,12 +167,38 @@ export interface PanelPlan {
 export const PHONE_VIEWER_SHARE = 0.4;
 export const PHONE_VIEWER_MIN_PX = 210;
 
+/**
+ * And a floor under the floor, for a phone held sideways.
+ *
+ * 210 was drawn for a phone upright, where there are 800 px of height to share
+ * out. Sideways there are 384, and 210 of them for the picture left the panel
+ * under it about 100: not a timeline, a sliver. So the ceiling wins over the
+ * 210 when they disagree, and this is the number that stops the picture from
+ * disappearing altogether.
+ */
+export const PHONE_VIEWER_FLOOR_PX = 120;
+
+/**
+ * And what the timeline is allowed to shrink to on a phone.
+ *
+ * Its usual minimum is 170, drawn for a window where the timeline is always on
+ * screen and has to stay worth having. On a phone it is not always on screen:
+ * the tabs put the Timeline, the Library and the Inspector in turns, so a
+ * short timeline is a glance and not a workplace. Held sideways there are 384
+ * px to share between a picture, a panel and the tabs, and somebody has to
+ * give way. It is this one, because rotating the phone is something people do
+ * to see the picture bigger, not smaller.
+ */
+export const PHONE_TIMELINE_MIN_PX = 120;
+
 /** The picture's height on a phone, for a workspace this tall. */
 export function phoneViewerHeight(spaceHeight: number): number {
   if (!(spaceHeight > 0)) return PHONE_VIEWER_MIN_PX;
   const share = Math.round(spaceHeight * PHONE_VIEWER_SHARE);
-  const ceiling = Math.max(PHONE_VIEWER_MIN_PX, spaceHeight - LAYOUT_LIMITS.timelineHeight.min - TOUCH_TARGET_PX);
-  return Math.max(PHONE_VIEWER_MIN_PX, Math.min(share, ceiling));
+  const ceiling = Math.max(PHONE_VIEWER_FLOOR_PX, spaceHeight - PHONE_TIMELINE_MIN_PX - TOUCH_TARGET_PX);
+  // El techo manda: es el que deja sitio a la línea de tiempo y a las
+  // pestañas. Antes el 210 se imponía después y se lo comía.
+  return Math.min(ceiling, Math.max(PHONE_VIEWER_MIN_PX, share));
 }
 
 /**
@@ -186,8 +234,8 @@ export const trackButtonsInHeader = (size: WindowSizeClass): boolean => size !==
  * field would have been a second mechanism for a behaviour that exists, so it
  * is gone instead.
  */
-export function panelPlan(windowWidth: number): PanelPlan {
-  return { onePanelAtATime: windowSizeClass(windowWidth) === 'compact' };
+export function panelPlan(windowWidth: number, windowHeight = 0): PanelPlan {
+  return { onePanelAtATime: windowSizeClass(windowWidth, windowHeight) === 'compact' };
 }
 
 /** Keyboard step for a focused border; Shift moves four times as far. */

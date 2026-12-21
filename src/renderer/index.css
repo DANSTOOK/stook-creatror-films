@@ -1639,3 +1639,23 @@ section[data-section] > [id^='inspector-section-'],
 :root[data-motion='reduced']::view-transition-new(*) {
   animation: none !important;
 }
+
+/*
+ * Un teléfono de lado: 384 px de alto, y el recuadro de la imagen se queda en
+ * nada. El cartel de «edición vacía» ya no se desborda - lo recorta
+ * overflow-hidden - pero recortado tampoco dice nada, así que por debajo de
+ * 520 px de alto se queda con lo único que sirve ahí: el icono y el botón.
+ *
+ * La regla mira la ALTURA de la ventana y no el ancho, porque es la altura la
+ * que falta: la misma pantalla de pie tiene sitio de sobra para el texto.
+ */
+@media (max-height: 520px) {
+  [data-testid='viewer-empty'] p {
+    display: none;
+  }
+
+  [data-testid='viewer-empty'] {
+    gap: 0.375rem;
+    padding: 0.5rem;
+  }
+}

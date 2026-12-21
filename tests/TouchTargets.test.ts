@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUCH_GAP_PX, TOUCH_RADIUS_PX, TOUCH_TARGET_PX, edgeGrabPx, pointGrabPx } from '@renderer/layout/pointerTargets';
-import { EXPANDED_WINDOW_PX, LAYOUT_LIMITS, MEDIUM_WINDOW_PX, PHONE_VIEWER_MIN_PX, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneViewerHeight, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
+import { EXPANDED_WINDOW_PX, MEDIUM_WINDOW_PX, PHONE_TIMELINE_MIN_PX, PHONE_VIEWER_FLOOR_PX, PHONE_VIEWER_MIN_PX, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneViewerHeight, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
 
 describe('how big a thing has to be to be hit with a finger', () => {
   it('is the 48dp floor Google asks for, with its 8dp of space', () => {
@@ -79,17 +79,33 @@ describe('the picture on a phone, with one panel under it', () => {
     expect(phoneViewerHeight(800)).toBe(320);
   });
 
-  it('never drops below a picture worth looking at', () => {
-    expect(phoneViewerHeight(400)).toBe(PHONE_VIEWER_MIN_PX);
+  it('never drops below a picture worth looking at, where there is room for one', () => {
+    expect(phoneViewerHeight(800)).toBeGreaterThanOrEqual(PHONE_VIEWER_MIN_PX);
     expect(phoneViewerHeight(0)).toBe(PHONE_VIEWER_MIN_PX);
   });
 
+  it('and never disappears, however short the window', () => {
+    for (const height of [300, 384, 400]) {
+      expect(phoneViewerHeight(height)).toBeGreaterThanOrEqual(PHONE_VIEWER_FLOOR_PX);
+    }
+  });
+
   it('leaves the panel under it the timeline minimum and the tab bar', () => {
-    // A phone on its side: short. The picture gives way, not the timeline.
-    const space = 420;
-    const picture = phoneViewerHeight(space);
-    expect(space - picture).toBeGreaterThanOrEqual(LAYOUT_LIMITS.timelineHeight.min + TOUCH_TARGET_PX - PHONE_VIEWER_MIN_PX);
-    expect(picture).toBe(PHONE_VIEWER_MIN_PX);
+    /*
+     * A phone on its side: short. The picture gives way, not the timeline -
+     * and this test used to say exactly that in a comment and then assert the
+     * opposite, that the picture keeps its 210. At 420 px of workspace that
+     * leaves the panel 210, of which the tab bar takes 48: 162 for a timeline
+     * whose own minimum is 170. The other assertion was too weak to notice,
+     * because subtracting the 210 back out made it ask for 8 px.
+     *
+     * What it should ask is the thing itself: whatever is left under the
+     * picture is enough for a timeline and the tabs.
+     */
+    for (const space of [300, 384, 420, 520]) {
+      const picture = phoneViewerHeight(space);
+      expect(space - picture).toBeGreaterThanOrEqual(PHONE_TIMELINE_MIN_PX + TOUCH_TARGET_PX);
+    }
   });
 
   it('gives the picture less than half the window, always', () => {

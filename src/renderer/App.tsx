@@ -738,13 +738,21 @@ export default function App(): JSX.Element {
     of its own there is no picture to make room for, so the editor stays as
     it was.
   */
-  const onePanel = panelPlan(windowWidth).onePanelAtATime && !detached.viewer;
+  const onePanel = panelPlan(windowWidth, windowHeight).onePanelAtATime && !detached.viewer;
   // The mixer is docked beside the timeline, and goes with it to its window.
   const mixerDocked = mixerOpen && !detached.mixer;
   const grows = (fills: boolean): string => (fills ? 'min-w-0 flex-1' : 'shrink-0');
 
   return (
-    <div className="flex h-full flex-col bg-panel-950">
+    <div
+      className="flex h-full flex-col bg-panel-950"
+      /* En un teléfono apaisado la barra de navegación de Android no está
+         abajo: está en un costado, y hasta ahora el editor se metía debajo.
+         Las cuatro son 0 en cualquier ventana de escritorio, así que esto no
+         cambia nada allí. La de arriba la lleva la barra de título, que pinta
+         su propio fondo bajo la barra de estado. */
+      style={{ paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}
+    >
       <TitleBar
         editor={view === 'editor'}
         logoUrl={LOGO_URL}

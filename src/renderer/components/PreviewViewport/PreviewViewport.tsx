@@ -452,9 +452,14 @@ export function PreviewViewport(): JSX.Element {
             {/* Moving a drawing about rather than drawing it: only one of the
                 two is ever mounted, so the pointer is never fought over. */}
             {!fullscreen && <AnimateOverlay />}
-            {/* An empty edit: a black frame says nothing, so say how to start. */}
+            {/* An empty edit: a black frame says nothing, so say how to start.
+
+                overflow-hidden is not decoration. The card is pinned to the
+                picture's own box, not to the panel, and on a phone held
+                sideways that box is 90 px across: without clipping, the text
+                spilled out as a column over the title bar and the transport. */}
             {!fullscreen && Object.keys(project.clips).length === 0 && (
-              <div data-testid="viewer-empty" className="scf-rise pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+              <div data-testid="viewer-empty" className="scf-rise pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden p-4 text-center">
                 <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5 text-slate-300 ring-1 ring-white/10">
                   <Film size={20} />
                 </span>

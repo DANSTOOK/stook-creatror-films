@@ -141,7 +141,18 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
   };
 
   return (
-    <main aria-label={t('home.region')} className="scf-home relative flex h-full overflow-hidden bg-panel-950">
+    <main
+      aria-label={t('home.region')}
+      className="scf-home relative flex h-full overflow-hidden bg-panel-950"
+      /* La fila del idioma quedaba justo bajo la barra de navegación de
+         Android. El resplandor del fondo sigue llegando a los bordes: lo que
+         se aparta es el contenido, no la pintura. */
+      style={{
+        paddingBottom: 'var(--safe-bottom)',
+        paddingLeft: 'var(--safe-left)',
+        paddingRight: 'var(--safe-right)',
+      }}
+    >
       {/* Slow light behind everything; still under reduced motion. */}
       <div aria-hidden className="scf-glow scf-glow-a pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full" />
       <div aria-hidden className="scf-glow scf-glow-b pointer-events-none absolute -bottom-48 right-[-120px] h-[600px] w-[600px] rounded-full" />
