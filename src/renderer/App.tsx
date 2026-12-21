@@ -7,6 +7,7 @@ import { ExportDialog } from './components/ExportDialog';
 import { Home } from './components/Home/Home';
 import { Inspector } from './components/Inspector';
 import { Splitter } from './components/Layout/Splitter';
+import { PhoneTabs, type PhonePanel } from './components/Layout/PhoneTabs';
 import { PanelSlot, markEditorShown } from './components/Layout/PanelSlot';
 import { PanelWindow, focusPanelWindow } from './components/Layout/PanelWindow';
 import { KeyframeWindow, useKeyframeWindow } from './components/Keyframes/KeyframeWindow';
@@ -53,6 +54,8 @@ import {
   LAYOUT_LIMITS,
   clampLayout,
   isCompactWindow,
+  panelPlan,
+  phoneViewerHeight,
   loadLayout,
   responsiveLayout,
   resizePanel,
@@ -210,6 +213,9 @@ export default function App(): JSX.Element {
     return () => window.removeEventListener('resize', onResize);
   }, []);
   const compact = isCompactWindow(windowWidth);
+  // Which of the three a phone is showing under the picture. Kept while the
+  // window is wide again, so turning a tablet does not lose the place.
+  const [phonePanel, setPhonePanel] = useState<PhonePanel>('timeline');
   const [revealed, setRevealed] = useState({ media: false, inspector: false });
   useEffect(() => {
     if (!compact) setRevealed({ media: false, inspector: false });
@@ -459,6 +465,7 @@ export default function App(): JSX.Element {
   // so shrinking the window and growing it back returns the panels to the
   // sizes that were chosen.
   const fitted = clampLayout(responsiveLayout(layout, windowWidth, windowHeight), space);
+  const phoneViewerHeightPx = phoneViewerHeight(space.height);
   const dragOrigin = useRef<PanelLayout>(fitted);
   const latest = useRef<PanelLayout>(layout);
   latest.current = layout;
@@ -723,6 +730,15 @@ export default function App(): JSX.Element {
   */
   const browserRow = rowFiller !== null && rowFiller !== 'viewer' && timelineHere;
   const timelineGrows = timelineFills || browserRow;
+  /*
+    A phone (Android's compact class, under 600dp) holds the picture and one
+    panel, not four, so the three take turns under it and PhoneTabs says
+    whose turn it is. A drawer would be wrong here: the panel IS the lower
+    half, there is nothing for it to slide over. With the viewer in a window
+    of its own there is no picture to make room for, so the editor stays as
+    it was.
+  */
+  const onePanel = panelPlan(windowWidth).onePanelAtATime && !detached.viewer;
   // The mixer is docked beside the timeline, and goes with it to its window.
   const mixerDocked = mixerOpen && !detached.mixer;
   const grows = (fills: boolean): string => (fills ? 'min-w-0 flex-1' : 'shrink-0');
@@ -759,6 +775,26 @@ export default function App(): JSX.Element {
             render, not an effect, so it shows in the same commit as the switch. */}
         <div ref={editorRef} aria-hidden={view !== 'editor'} className={`flex h-full flex-col px-1.5 pb-1.5 ${view === 'editor' ? '' : 'invisible'}`}>
           <div ref={workspaceRef} className="flex min-h-0 flex-1 flex-col">
+            {onePanel ? (
+              /*
+                The picture on top at a height of its own, one panel under it,
+                and the chooser where a thumb reaches. PHONE_VIEWER_SHARE is a
+                share rather than a number of pixels because a phone upright and
+                a phone on its side are both in this class.
+              */
+              <>
+                <main data-testid="phone-viewer" className="flex shrink-0" style={{ height: phoneViewerHeightPx }}>
+                  <PreviewViewport />
+                </main>
+                <div data-testid="phone-panel" data-panel={phonePanel} className="mt-1.5 flex min-h-0 flex-1 flex-col">
+                  <PanelSlot edge="bottom" className="flex min-h-0 flex-1 flex-col">
+                    {phonePanel === 'timeline' ? <Timeline /> : phonePanel === 'media' ? <MediaLibrary /> : <Inspector />}
+                  </PanelSlot>
+                </div>
+                <PhoneTabs active={phonePanel} onPick={setPhonePanel} />
+              </>
+            ) : (
+            <>
             <main
               className={`relative flex min-h-0 ${rowFiller ? (browserRow ? 'shrink-0' : 'flex-1') : ''}`}
               style={browserRow ? { height: fitted.browserHeight } : undefined}
@@ -875,6 +911,8 @@ export default function App(): JSX.Element {
                   </button>
                 </PanelEmptyState>
               </section>
+            )}
+            </>
             )}
           </div>
 

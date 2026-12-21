@@ -75,6 +75,9 @@ async function main() {
     await sleep(900);
 
     /* A finger, as a touch laptop has one ------------------------------------------------------- */
+    const shotsDir = process.env.TOUCH_SHOTS ?? '';
+    if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+    const shot = async (win, name) => { if (shotsDir) await win.screenshot({ path: join(shotsDir, name) }).catch(() => undefined); };
     const cdp = await app.context().newCDPSession(window);
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     const at = (points) => points.map((point, index) => ({ x: Math.round(point.x), y: Math.round(point.y), id: point.id ?? index + 1 }));
@@ -233,6 +236,66 @@ async function main() {
     check('20px inside the end, a finger trims the clip instead of moving it',
       coarse && Boolean(didTrim),
       `pointer:coarse ${coarse}; ${edge.start}+${edge.length} -> ${trimmed ? `${trimmed.start}+${trimmed.length}` : 'se fue'}`);
+
+    /* 8. A phone's width: the picture and one panel ---------------------------------------------- */
+    console.log('8. at a phone\'s width');
+    // The window's own minimum is 1024x640, so it has to be lifted first.
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      win.setMinimumSize(320, 480);
+      win.setContentSize(390, 844);
+    });
+    await sleep(900);
+    const phone = await window.evaluate(() => {
+      const box = (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect() ?? null;
+      const tab = (id) => { const el = document.querySelector(`[data-testid="phone-tab-${id}"]`); return el ? { h: el.getBoundingClientRect().height, selected: el.getAttribute('aria-selected') } : null; };
+      return {
+        width: window.innerWidth,
+        viewer: box('phone-viewer'),
+        panel: box('phone-panel'),
+        tabs: box('phone-tabs'),
+        shows: document.querySelector('[data-testid="phone-panel"]')?.dataset.panel ?? null,
+        timeline: Boolean(document.querySelector('[data-testid="timeline-canvas"]')),
+        tabHeights: ['timeline', 'media', 'inspector'].map(tab),
+      };
+    });
+    const stacked = phone.viewer && phone.panel && phone.tabs
+      && phone.panel.top >= phone.viewer.bottom - 1
+      && phone.tabs.top >= phone.panel.bottom - 1;
+    check('the picture sits above one panel, with the chooser under both',
+      phone.width < 600 && stacked && phone.shows === 'timeline' && phone.timeline,
+      `${phone.width}px; imagen ${phone.viewer ? Math.round(phone.viewer.height) : '-'}px, panel ${phone.panel ? Math.round(phone.panel.height) : '-'}px, pestañas ${phone.tabs ? Math.round(phone.tabs.height) : '-'}px; muestra ${phone.shows}`);
+    check('every tab is a full 48dp target',
+      phone.tabHeights.every((one) => one && one.h >= 48),
+      phone.tabHeights.map((one) => (one ? `${Math.round(one.h)}px` : 'falta')).join(', '));
+    await shot(window, 'phone-timeline.png');
+
+    await window.getByTestId('phone-tab-inspector').click();
+    await sleep(500);
+    const swapped = await window.evaluate(() => ({
+      shows: document.querySelector('[data-testid="phone-panel"]')?.dataset.panel ?? null,
+      inspector: Boolean(document.querySelector('[data-testid="inspector-panel"], [data-testid="inspector"]')),
+      timeline: Boolean(document.querySelector('[data-testid="timeline-canvas"]')),
+      picture: Boolean(document.querySelector('[data-testid="phone-viewer"] canvas')),
+    }));
+    check('the chooser swaps the panel and leaves the picture where it is',
+      swapped.shows === 'inspector' && !swapped.timeline && swapped.picture,
+      `muestra ${swapped.shows}; línea de tiempo ${swapped.timeline}, imagen ${swapped.picture}`);
+    await shot(window, 'phone-inspector.png');
+
+    // Back to a desktop window: the four panels have to come back as they were.
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      win.setMinimumSize(1024, 640);
+      win.setContentSize(1600, 1000);
+    });
+    await sleep(900);
+    const back = await window.evaluate(() => ({
+      phone: Boolean(document.querySelector('[data-testid="phone-tabs"]')),
+      timeline: Boolean(document.querySelector('[data-testid="timeline-canvas"]')),
+      width: window.innerWidth,
+    }));
+    check('widening the window puts the editor back as it was', !back.phone && back.timeline && back.width > 1024, `${back.width}px; pestañas ${back.phone}`);
 
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {

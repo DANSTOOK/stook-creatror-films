@@ -115,6 +115,7 @@ export const en = {
   'main.ytPageYes': 'Connected',
   'main.ytPageYesBody': 'You can close this tab and go back to the editor.',
   'layout.resizeMedia': 'Resize the media panel',
+  'layout.phoneTabs': 'Choose what to show under the picture',
   'layout.resizeInspector': 'Resize the inspector',
   'layout.resizeTimeline': 'Resize the timeline',
   'layout.resizeBrowser': 'Resize the media and inspector row',

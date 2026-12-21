@@ -114,6 +114,7 @@ export const es: Messages = {
   'main.ytPageYes': 'Conectado',
   'main.ytPageYesBody': 'Puedes cerrar esta pestaña y volver al editor.',
   'layout.resizeMedia': 'Cambiar el tamaño del panel de medios',
+  'layout.phoneTabs': 'Elegir qué mostrar bajo la imagen',
   'layout.resizeInspector': 'Cambiar el tamaño del inspector',
   'layout.resizeTimeline': 'Cambiar el tamaño de la línea de tiempo',
   'layout.resizeBrowser': 'Cambiar el alto de la fila de medios e inspector',

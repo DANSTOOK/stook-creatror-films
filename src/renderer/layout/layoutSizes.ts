@@ -12,6 +12,8 @@
  * two storage helpers, which swallow every failure: a blocked or empty store
  * just means the defaults.
  */
+import { TOUCH_TARGET_PX } from './pointerTargets';
+
 
 export interface PanelLayout {
   mediaWidth: number;
@@ -132,6 +134,42 @@ export interface PanelPlan {
   /** Only one of media / timeline / inspector at a time, the picture above it. */
   onePanelAtATime: boolean;
 }
+
+/**
+ * How much of a phone the picture takes, with one panel under it.
+ *
+ * A share, not a number of pixels: a phone upright and a phone on its side
+ * are both compact, and their heights are nothing alike. The floor is what a
+ * 16:9 picture needs to be worth looking at at 360dp of width (about 202dp),
+ * rounded up; the ceiling leaves the panel under it more than the timeline's
+ * own minimum.
+ */
+export const PHONE_VIEWER_SHARE = 0.4;
+export const PHONE_VIEWER_MIN_PX = 210;
+
+/** The picture's height on a phone, for a workspace this tall. */
+export function phoneViewerHeight(spaceHeight: number): number {
+  if (!(spaceHeight > 0)) return PHONE_VIEWER_MIN_PX;
+  const share = Math.round(spaceHeight * PHONE_VIEWER_SHARE);
+  const ceiling = Math.max(PHONE_VIEWER_MIN_PX, spaceHeight - LAYOUT_LIMITS.timelineHeight.min - TOUCH_TARGET_PX);
+  return Math.max(PHONE_VIEWER_MIN_PX, Math.min(share, ceiling));
+}
+
+/**
+ * How wide the timeline's track headers are.
+ *
+ * 168px is right beside a 1600px timeline and takes 43% of a 390px one,
+ * which is the worst thing about the editor on a phone. It is still 168px
+ * here, because narrowing it is a design decision and not a number: at 140px
+ * every audio track reads "Audi..." while the video tracks still read
+ * "Video 1", which looks like a bug rather than a choice, and the 28px bought
+ * is 7% of the width. The answer is to put the per-track buttons somewhere
+ * else on a phone and leave the header the name alone - a change worth making
+ * deliberately, with the phone layout in front of someone.
+ */
+export const TRACK_HEADER_PX = 168;
+
+export const trackHeaderWidth = (_size: WindowSizeClass): number => TRACK_HEADER_PX;
 
 export function panelPlan(windowWidth: number): PanelPlan {
   const size = windowSizeClass(windowWidth);

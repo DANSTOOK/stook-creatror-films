@@ -125,6 +125,8 @@ import { addAdjustmentLayer } from '@renderer/edit/adjustment';
 import { withActivity } from '@renderer/activity/activity';
 import { assetLengthFrames } from '@renderer/media/assetLength';
 import { coarsePointer, edgeGrabPx } from '@renderer/layout/pointerTargets';
+import { trackHeaderWidth } from '@renderer/layout/layoutSizes';
+import { useWindowSizeClass } from '@renderer/layout/useWindowSizeClass';
 import { setBackgroundRemoval } from '@renderer/matting/mattes';
 import TimelineCanvas, {
   type ClipHover,
@@ -149,7 +151,7 @@ const TRIM_HANDLE_PX = 6;
 const FADE_GRIP_PX = 7;
 /** The strip along the top of a clip where the fade grips live. */
 const FADE_GRIP_ZONE_PX = 12;
-const HEADER_WIDTH = 168;
+
 /** A track header lower than this lays out on one line. */
 const LOW_HEADER_PX = 52;
 
@@ -220,6 +222,9 @@ export interface MarqueeRect {
 
 /** Multi-track timeline: track headers plus the canvas editing surface. */
 export function Timeline(): JSX.Element {
+  // Narrow windows get a narrower track header: 168px beside a 390px
+  //  timeline was taking nearly half of it.
+  const headerWidth = trackHeaderWidth(useWindowSizeClass());
   // Re-renders the toolbar when the language changes; menus read `t` as they open.
   const tr = useT();
   const mixerOpen = useMixerOpen((state) => state.open);
@@ -2035,7 +2040,7 @@ export function Timeline(): JSX.Element {
         segmented control, since exactly one is always chosen.
       */}
       <header className="timeline-toolbar panel-header gap-0 !px-0">
-        <span className="flex shrink-0 items-center gap-1 pl-3 pr-2" style={{ width: HEADER_WIDTH }}>
+        <span className="flex shrink-0 items-center gap-1 pl-3 pr-2" style={{ width: headerWidth }}>
           <span className="min-w-0 flex-1 truncate">{tr('timeline.title')}</span>
           {/* Off to a screen of its own, as Resolve's dual-screen layout gives it. */}
           <span className="font-normal">
@@ -2258,7 +2263,7 @@ export function Timeline(): JSX.Element {
       <div ref={bodyRef} className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className="shrink-0 overflow-hidden border-r border-panel-700 bg-panel-900"
-          style={{ width: HEADER_WIDTH }}
+          style={{ width: headerWidth }}
           // The headers are not a scrolling box of their own - they follow the
           // clips - so the wheel over them is handed to the box that scrolls.
           onWheel={(event) => {

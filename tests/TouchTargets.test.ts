@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUCH_GAP_PX, TOUCH_RADIUS_PX, TOUCH_TARGET_PX, edgeGrabPx, pointGrabPx } from '@renderer/layout/pointerTargets';
-import { EXPANDED_WINDOW_PX, MEDIUM_WINDOW_PX, panelPlan, windowSizeClass } from '@renderer/layout/layoutSizes';
+import { EXPANDED_WINDOW_PX, LAYOUT_LIMITS, MEDIUM_WINDOW_PX, PHONE_VIEWER_MIN_PX, TRACK_HEADER_PX, panelPlan, phoneViewerHeight, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
 
 describe('how big a thing has to be to be hit with a finger', () => {
   it('is the 48dp floor Google asks for, with its 8dp of space', () => {
@@ -67,5 +67,42 @@ describe('how much editor a window can hold', () => {
   it('puts the side panels over the picture on a tablet, and one panel at a time on a phone', () => {
     expect(panelPlan(700)).toEqual({ sidePanelsOverlay: true, onePanelAtATime: false });
     expect(panelPlan(360)).toEqual({ sidePanelsOverlay: true, onePanelAtATime: true });
+  });
+});
+
+describe('the picture on a phone, with one panel under it', () => {
+  it('takes a share of the height, not a fixed number of pixels', () => {
+    // A tall phone upright: 40% of the workspace.
+    expect(phoneViewerHeight(1000)).toBe(400);
+    expect(phoneViewerHeight(800)).toBe(320);
+  });
+
+  it('never drops below a picture worth looking at', () => {
+    expect(phoneViewerHeight(400)).toBe(PHONE_VIEWER_MIN_PX);
+    expect(phoneViewerHeight(0)).toBe(PHONE_VIEWER_MIN_PX);
+  });
+
+  it('leaves the panel under it the timeline minimum and the tab bar', () => {
+    // A phone on its side: short. The picture gives way, not the timeline.
+    const space = 420;
+    const picture = phoneViewerHeight(space);
+    expect(space - picture).toBeGreaterThanOrEqual(LAYOUT_LIMITS.timelineHeight.min + TOUCH_TARGET_PX - PHONE_VIEWER_MIN_PX);
+    expect(picture).toBe(PHONE_VIEWER_MIN_PX);
+  });
+
+  it('gives the picture less than half the window, always', () => {
+    for (const height of [420, 600, 740, 900, 1200]) {
+      expect(phoneViewerHeight(height)).toBeLessThanOrEqual(Math.max(PHONE_VIEWER_MIN_PX, height / 2));
+    }
+  });
+});
+
+describe('the track headers', () => {
+  it('are the same width in every class, for now', () => {
+    // Narrowing them on a phone truncated every audio name while the video
+    // names still fitted. Until the buttons move elsewhere, one width.
+    expect(trackHeaderWidth('expanded')).toBe(TRACK_HEADER_PX);
+    expect(trackHeaderWidth('medium')).toBe(TRACK_HEADER_PX);
+    expect(trackHeaderWidth('compact')).toBe(TRACK_HEADER_PX);
   });
 });

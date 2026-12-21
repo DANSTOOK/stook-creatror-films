@@ -1,11 +1,12 @@
 # Llevar el editor a Android: estudio de viabilidad y plan de QA
 
-**Rama:** `qa/android-port` · **Fecha:** 20 de diciembre de 2026 · **Estado:** estudio + las dos piezas de interfaz que no dependen de un aparato
+**Rama:** `qa/android-port` · **Fecha:** 20 de diciembre de 2026 · **Estado:** estudio + las piezas de interfaz que no dependen de un aparato
 
 Mide lo que hay, dice qué sobrevive a un teléfono o una tableta y qué no, y propone
 un camino con su plan de pruebas. Lo único que ya está construido es lo que no
-depende de tener el aparato delante: las tres clases de tamaño y el suelo táctil de
-48 dp (§4). El puerto en sí no se ha empezado, a propósito. Todo
+depende de tener el aparato delante: las tres clases de tamaño, el suelo táctil de
+48 dp y el reordenado para teléfono (§4). El puerto en sí no se ha empezado, a
+propósito. Todo
 lo que afirma sobre Android está tomado de páginas oficiales, citadas al final;
 donde la fuente oficial no responde, lo digo en vez de rellenarlo.
 
@@ -247,7 +248,7 @@ paneles fijos.
 
 ### Hecho ya en esta rama
 
-Dos piezas que no dependen de ningún aparato y que ya están escritas, probadas y
+Tres piezas que no dependen de ningún aparato y que ya están escritas, probadas y
 en esta misma rama:
 
 1. **Las tres clases oficiales, en `layoutSizes.ts`.** `windowSizeClass(ancho)` con
@@ -262,16 +263,33 @@ en esta misma rama:
    corto siga siendo agarrable. Un ratón conserva exactamente la precisión que tenía.
    Aplicado a los bordes de clip, los bordes de transición y las banderas del regla.
 
-Probado: **11 unitarias** nuevas y, en el aparato emulado, `tests/ui/touch.mjs`
-**11/11** — su paso 7 comprueba que **20 px por dentro del final de un clip, un dedo
+3. **El teléfono, de verdad en pantalla.** Bajo 600 dp el editor se reordena solo:
+   la imagen arriba con una altura propia, **un** panel debajo, y abajo del todo un
+   selector de tres pestañas — línea de tiempo, medios, inspector — donde llega el
+   pulgar, cada una de 48 dp de alto. La altura de la imagen es una **proporción**
+   (40 %) y no un número de píxeles, porque un teléfono de pie y uno de lado están
+   los dos en esta clase; nunca baja de 210 px ni deja al panel de abajo menos que
+   el mínimo de la línea de tiempo más la barra.
+
+Probado: **17 unitarias** nuevas y, en el aparato emulado, `tests/ui/touch.mjs`
+**15/15**. El paso 7 comprueba que **20 px por dentro del final de un clip, un dedo
 lo recorta en vez de moverlo** (300 → 230 fotogramas, el inicio intacto), donde un
-ratón a esa distancia seguiría agarrando el cuerpo. Las baterías de ratón siguen
-pasando (`transitions-f4` 35/35).
+ratón a esa distancia seguiría agarrando el cuerpo. El paso 8 encoge la ventana a
+**390×844** — el mínimo de 1024 hay que levantarlo primero — y comprueba el orden
+de los tres bloques, los 48 px de cada pestaña, que tocar «Inspector» cambia el
+panel **sin tocar la imagen**, y que al volver a ensanchar la ventana el editor de
+siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
+35/35, `workspaces` 5/5, `track-rows` 10/10).
 
 ### Trabajo de interfaz que queda
 
-1. Conectar `panelPlan` al `App.tsx`: los cajones de *medium* y el selector de un
-   panel de *compact* todavía no existen como interfaz, solo como decisión.
+1. **El ancho de las cabeceras de pista.** Es lo peor del editor en un teléfono:
+   168 px de 390 son el **43 % del ancho**. Lo intenté a 140 y lo deshice: cada
+   pista de audio pasaba a leerse «Audi…» mientras las de vídeo seguían leyéndose
+   «Video 1» — parece un fallo, no una decisión, y los 28 px ganados son el 7 %.
+   La respuesta de verdad es sacar los botones por pista a otro sitio en un
+   teléfono y dejar la cabecera solo con el nombre. Eso se decide mirando la
+   pantalla, no eligiendo un número.
 2. El resto de la auditoría de 48 dp: los puntos de fotograma clave en las curvas,
    las manijas de los bordes de panel y los controles pequeños del inspector.
 3. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
