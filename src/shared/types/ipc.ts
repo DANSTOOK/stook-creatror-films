@@ -704,6 +704,21 @@ export interface PhotoSearchReply {
 }
 
 export interface FilmoraApi {
+  /**
+   * Whether a real main process answers on the other side.
+   *
+   * The Electron preload says true; the Android bridge (src/android/bridge.ts),
+   * which fabricates this same interface inside a WebView with no main process
+   * at all, says false. It is declared optional so an older preload - one built
+   * before this field existed - still satisfies the type, and `=== true` is the
+   * only safe test.
+   *
+   * `hasNativeBridge()` used to answer "does window.filmora exist", which is a
+   * different question and gave the wrong answer the moment something else put
+   * an object there: the Android build then took the native path in all 28
+   * places that ask, and every one of them failed.
+   */
+  readonly native?: boolean;
   openMedia(): Promise<PickedFile[]>;
   /**
    * A folder and everything under it: each media file with the folders it sits

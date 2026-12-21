@@ -24,7 +24,9 @@ import { _electron as electron } from 'playwright';
  *      puente se han separado, que fue el fallo del primer arranque;
  *   3. que lo único que se rechaza es lo clasificado como nativo, y que es el
  *      almacenamiento: lo que la Fase 1 tiene que resolver;
- *   4. que la forma se respeta - los avisos de ida no devuelven promesa - y que
+ *   4. que abrir un proyecto en blanco lleva al editor entero - visor y línea
+ *      de tiempo - sin pedir un canal más que la pantalla de inicio;
+ *   5. que la forma se respeta - los avisos de ida no devuelven promesa - y que
  *      por tanto no hay ni un error en la página.
  *
  * Necesita el empaquetado de Android:
@@ -127,23 +129,57 @@ app.whenReady().then(() => {
 
     const rechazados = resumen.miembros.filter((m) => m.respuesta === 'rechazada');
     check(
-      'lo único que se rechaza está clasificado como nativo',
-      rechazados.every((m) => m.monton === 'nativo'),
-      rechazados.map((m) => `${m.nombre}:${m.monton}`).join(', ') || 'nada se rechaza',
+      'nada se rechaza en el arranque',
+      rechazados.length === 0,
+      rechazados.map((m) => `${m.nombre}:${m.monton}`).join(', ') || 'ni una llamada falla',
     );
+
+    // El puente dice la verdad sobre sí mismo, y por eso el pintor toma sus
+    // caminos de navegador en los 28 sitios que preguntan. Cuando decía que sí
+    // había proceso principal, el arranque pedía diez miembros y tres fallaban;
+    // diciendo que no, pide uno y no falla ninguno.
     check(
-      'y lo que falta es el almacenamiento, que es el problema de la Fase 1',
-      rechazados.length > 0 && rechazados.every((m) => /^projects|^fs|^open|^relink/.test(m.nombre)),
-      rechazados.map((m) => m.nombre).join(', '),
+      'el pintor sabe que detrás no hay proceso principal',
+      (await window.evaluate(() => window.filmora.native)) === false,
     );
 
-    // La forma: un aviso de ida no devuelve promesa. Si la devolviera, el
-    // pintor la soltaría sin capturar y la página tendría un error.
-    const avisos = resumen.miembros.filter((m) => m.respuesta === 'callada');
-    check('los avisos de ida se contestan con silencio, no con una promesa rota', avisos.length > 0, nombres.filter((n) => avisos.some((a) => a.nombre === n)).join(', '));
 
-    const suscripciones = resumen.miembros.filter((m) => m.respuesta === 'suscripcion');
-    check('y las suscripciones devuelven su función de cancelar', suscripciones.length > 0, suscripciones.map((m) => m.nombre).join(', '));
+    // Y el editor de verdad, que es lo que se quería saber: no la pantalla de
+    // inicio, sino la mesa de montaje con su visor y su línea de tiempo.
+    await enBlanco.click({ force: true, timeout: 30_000 });
+    await window.waitForSelector('[data-testid="preview-panel"]', { timeout: 30_000 });
+    const pistas = await window.evaluate(() =>
+      [...document.querySelectorAll('*')].some((e) => /^Video 1$/.test(e.textContent ?? '')),
+    );
+    check('se abre el editor entero: visor y línea de tiempo', pistas, 'con sus pistas');
+
+    const despues = await window.evaluate(() => window.__scfPuente.resumen());
+    const nuevos = despues.miembros.filter((m) => !nombres.includes(m.nombre));
+    check(
+      'y abrirlo no necesita ni un canal más que la pantalla de inicio',
+      nuevos.length === 0,
+      nuevos.length ? nuevos.map((m) => m.nombre).join(', ') : `siguen siendo ${despues.miembros.length} miembros`,
+    );
+
+    // Esto va al final a propósito: llama al puente él mismo, y si fuera
+    // antes esas llamadas contarían como «canales que el editor necesita».
+    // El contrato del puente, probado a mano y no a través de lo que la
+    // aplicación haga hoy: la forma de cada miembro tiene que ser la del
+    // preload, o el pintor se rompe en cuanto vuelva a llamarlo.
+    const formas = await window.evaluate(async () => {
+      const avisoDevuelve = window.filmora.menuState({});
+      const cancelar = window.filmora.onMenuCommand(() => {});
+      let rechazo = 'no rechazó';
+      try {
+        await window.filmora.openMedia();
+      } catch (error) {
+        rechazo = error.name;
+      }
+      return { aviso: avisoDevuelve === undefined, cancelar: typeof cancelar, rechazo };
+    });
+    check('un aviso de ida contesta con silencio, no con una promesa rota', formas.aviso);
+    check('una suscripción devuelve su función de cancelar', formas.cancelar === 'function', formas.cancelar);
+    check('y lo que necesita código nativo se rechaza con su nombre', formas.rechazo === 'NoDisponibleEnAndroid', formas.rechazo);
 
     check('ni un error en la página', errores.length === 0, errores.join(' | '));
   } finally {

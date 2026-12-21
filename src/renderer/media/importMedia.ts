@@ -77,9 +77,18 @@ export function mimeForFile(name: string): string {
   return map[extension] ?? (classifyFile(name) === 'audio' ? 'audio/*' : 'video/*');
 }
 
-/** True when the Electron preload bridge is present. */
+/**
+ * True when a real main process answers behind `window.filmora`.
+ *
+ * It asks the bridge rather than checking that the object exists, because
+ * those are different questions. The Android build fabricates this same
+ * interface inside a WebView where there is no main process (src/android);
+ * under the old test all 28 callers of this took the native path there and
+ * every one of them failed. Now they fall back to what the browser can do -
+ * the file picker instead of the native dialog - or hide what it cannot.
+ */
 export const hasNativeBridge = (): boolean =>
-  typeof window !== 'undefined' && typeof window.filmora !== 'undefined';
+  typeof window !== 'undefined' && window.filmora?.native === true;
 
 export interface RawImport {
   name: string;

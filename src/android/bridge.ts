@@ -180,6 +180,13 @@ export function installAndroidBridge(): void {
         // mismo existe: nada de esto debe apuntarse como llamada.
         if (propiedad === 'then' || propiedad === 'toJSON') return undefined;
 
+        // La pregunta que decide el camino del pintor en 28 sitios: detrás de
+        // este puente no hay proceso principal, y decir otra cosa haría que
+        // cada uno de ellos intentara lo que aquí no se puede hacer. Diciendo
+        // la verdad, el pintor usa lo que el navegador sí tiene - el selector
+        // de archivos en vez del diálogo del sistema - o esconde lo que no.
+        if (propiedad === 'native') return false;
+
         const deNucleo = real[propiedad];
         if (typeof deNucleo === 'function') {
           return (...args: unknown[]) => {

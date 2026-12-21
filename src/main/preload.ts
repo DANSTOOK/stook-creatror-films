@@ -43,6 +43,8 @@ import {
  * reach the file system through the handlers enumerated here.
  */
 const api: FilmoraApi = {
+  // There is a main process behind this one. The Android bridge says false.
+  native: true,
   openMedia: () => ipcRenderer.invoke(IPC.openMedia) as Promise<PickedFile[]>,
   openMediaFolder: () => ipcRenderer.invoke(IPC.openMediaFolder) as Promise<PickedFile[]>,
   // Paths are derived HERE, from the File objects themselves: getPathForFile
