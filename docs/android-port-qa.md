@@ -459,7 +459,10 @@ variante, pero ya solo lleva arm64 dentro; los 28,6 MB lo demuestran.
 
 #### Dónde está el APK
 
-<https://github.com/DANSTOOK/stook-creatror-films/releases/tag/sonda-v1>
+<https://github.com/DANSTOOK/stook-creatror-films/releases/tag/sonda-v2>
+
+(La `sonda-v1` sigue publicada: es la que dio la medición de abajo. La `v2` mide
+el minuto sola y respeta las barras del sistema.)
 
 El artefacto de una ejecución **no servía**: solo lo descarga quien tenga sesión
 en GitHub y caduca a los 90 días, así que la sonda no llegaba al aparato que
@@ -469,12 +472,12 @@ llamando al **mismo flujo** que usa la rama (`android-probe-release.yml` →
 separarse con el tiempo, y lo publicado es lo que se probó. Lo sube el token de
 Actions, no una credencial de nadie.
 
-Comprobado contra la API pública y sin sesión ninguna: el adjunto se llama
-`sonda-scf-arm64-depuracion.apk`, pesa **30 038 015 bytes (28,6 MB)** —el mismo
-número que da la API— y el enlace de descarga responde **200** con el tipo
-`application/vnd.android.package-archive`. La etiqueta apunta a `ce09187` de
-`qa/android-port`; que la API diga `target_commitish: main` es solo su campo
-por defecto, no dónde está el código.
+Comprobado contra la API pública y sin sesión ninguna, las dos: el adjunto se
+llama `sonda-scf-arm64-depuracion.apk` y el enlace de descarga responde **200**
+con el tipo `application/vnd.android.package-archive`. La `v1` pesa **30 038 015
+bytes** y la `v2` **30 038 783**, los mismos números que da la API. Que esta
+diga `target_commitish: main` es solo su campo por defecto, no dónde está el
+código: las etiquetas apuntan a `qa/android-port`.
 
 Va marcada como **prelanzamiento** a propósito, y la primera línea de las notas
 dice que no es el editor: está firmada con la clave de depuración de Android.
