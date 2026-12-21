@@ -577,7 +577,7 @@ contra esta, y a mano no se puede comparar nada.
 | 0.3 | H.264 Main 1080p **y High 4K por hardware**; HEVC 1080p por hardware | H.264 Main 1080p — **pasa, y de sobra** |
 | 0.4 | **120,9 fps** componiendo 1080p (363 cuadros en 3 s) | ≥ 24 — **pasa, pero ver abajo** |
 | 0.5 | **0 % de caída** en dos minutos seguidos; Android declara `Thermal Status: 0` | < 30 % — **pasa, pero mide menos de lo que parece** |
-| 0.6 | `deviceMemory` dice **8 GB**, que es su tope | fija el techo real — **no lo fija** |
+| 0.6 | **10,8 GiB** de RAM real, 2995 MB de tope para el montón de JS, y **1 GiB de texturas 1080p vivas a la vez** sin un error | fija el techo real — **lo fija por abajo** |
 
 **0.3 es la importante, y cambia el plan a mejor.** Este documento decía que si
 0.3 fallaba habría que exportar por JNI a MediaCodec desde el principio. No
@@ -662,6 +662,43 @@ es trabajo de la Fase 1, no de una sonda de una página.
 
 Las dos mediciones salieron idénticas, así que se guarda una:
 `docs/android-probe-runs/2026-12-21-sm-s948b-sostenido.json`.
+
+#### El muro de memoria, por cable y con una lección de método
+
+`navigator.deviceMemory` dice 8 porque **la norma la topa en 8**, no porque el
+aparato tenga 8. Con el cable puesto se lee lo de verdad:
+
+| | |
+|---|---|
+| RAM real (`/proc/meminfo`) | **11 350 972 kB ≈ 10,8 GiB** |
+| Swap (zram) | 12 GB, con ~7,3 GB libres |
+| `dalvik.vm.heapgrowthlimit` / `heapsize` | 256 MB / 512 MB |
+| Tope del montón de JS en el WebView | **2995 MB** |
+| Texturas de 1920×1080 RGBA vivas a la vez | **128 = 1013 MiB**, sin un solo error |
+
+**Los 256 MB de Dalvik no son el muro de este editor**, y conviene no
+asustarse con ese número: acotan el montón **Java**. El motor vive en el
+renderizador del WebView, cuyo propio tope de JS ya es **once veces** ese
+número, y los cuadros de vídeo y las texturas son memoria nativa y de GPU, que
+no pasa por ahí.
+
+**La lección de método, que casi me cuela un número falso.** La primera versión
+de la prueba creaba las texturas con `texImage2D(..., null)`: 320 texturas,
+«2531 MiB», ni un error. Pero al mirar `/proc/meminfo` antes y después, la
+memoria disponible del sistema se había movido **792 kB**. No había reservado
+nada: con `null`, el driver **aplaza** la reserva hasta que la textura se usa.
+Repetida subiendo un cuadro de verdad a cada una, la disponible cae de **3224 a
+2853 MB** mientras viven y vuelve a **3977** al soltarlas. Eso sí es una
+medida. Quien escriba la caché de cuadros tendrá que medirla así, o se creerá
+que le caben el triple.
+
+Y el techo de arriba **sigue sin encontrarse**: 128 texturas era un tope que
+puse yo, no un fallo. Lo puse a propósito, porque pasado cierto punto Android
+empieza a matar las aplicaciones de fondo del dueño del teléfono, y eso no es
+un coste que deba pagar una medición. Lo que queda demostrado es el suelo:
+**un gigabyte de cuadros 1080p sin comprimir cabe de sobra**, que son unos 4
+segundos a 30 fps de caché sin comprimir, o muchísimo más si se guardan
+comprimidos.
 
 #### Las barras del sistema, medidas y corregidas en el aparato
 

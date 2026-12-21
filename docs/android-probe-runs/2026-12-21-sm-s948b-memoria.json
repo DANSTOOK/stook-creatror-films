@@ -1,0 +1,32 @@
+{
+  "comoSeMidio": "por adb y por el DevTools del WebView, no por navigator.deviceMemory",
+  "sistema": {
+    "memTotalKb": 11350972,
+    "memTotalGiB": 10.82,
+    "swapTotalKb": 12582908,
+    "dalvikHeapGrowthLimit": "256m",
+    "dalvikHeapSize": "512m",
+    "roConfigLowRam": ""
+  },
+  "webview": {
+    "jsHeapSizeLimitMb": 2995,
+    "deviceMemoryQueDeclara": 8
+  },
+  "texturas1080pRgba": {
+    "conDatosReales": {
+      "hechas": 128,
+      "mbPedidos": 1013,
+      "memDisponibleAntesMb": 3224,
+      "memDisponibleDuranteMb": 2853,
+      "memDisponibleTrasSoltarMb": 3977,
+      "fallo": null,
+      "tope": "lo puse yo en 128, no se alcanzó ningún muro"
+    },
+    "conNullNoCuenta": {
+      "hechas": 320,
+      "mbPedidos": 2531,
+      "memDisponibleSeMovioKb": 792,
+      "porQue": "con null el driver aplaza la reserva; esto no es una medida"
+    }
+  }
+}
