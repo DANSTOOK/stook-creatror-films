@@ -191,6 +191,37 @@ export const PHONE_VIEWER_FLOOR_PX = 120;
  */
 export const PHONE_TIMELINE_MIN_PX = 120;
 
+/**
+ * And on a phone held sideways, the picture goes BESIDE the panel, not above.
+ *
+ * This is the lesson from the editors that live on Android. KineMaster is
+ * landscape-first and lays itself out like a desktop editor; CapCut is
+ * upright-first with big buttons. Neither of them stacks a desktop's rows into
+ * 360 px of height, because it cannot be done: the title bar, the picture's
+ * own header, the transport and the tabs are about 170 px before a single
+ * frame of video is drawn.
+ *
+ * Sideways there are 780 px of width and 360 of height. So the layout turns
+ * with the phone and spends what it has: the picture takes a little over half
+ * the width and the whole height, and the panel takes the rest.
+ *
+ * `sideBySide` is only ever true in this one case - a compact window that is
+ * wider than it is tall. Upright, and on every desktop window, nothing moves.
+ */
+export const PHONE_VIEWER_WIDTH_SHARE = 0.56;
+
+export function phoneSideBySide(windowWidth: number, windowHeight: number): boolean {
+  return (
+    windowSizeClass(windowWidth, windowHeight) === 'compact' &&
+    windowWidth > windowHeight
+  );
+}
+
+/** The picture's width when it sits beside the panel. */
+export function phoneViewerWidth(spaceWidth: number): number {
+  return Math.round(spaceWidth * PHONE_VIEWER_WIDTH_SHARE);
+}
+
 /** The picture's height on a phone, for a workspace this tall. */
 export function phoneViewerHeight(spaceHeight: number): number {
   if (!(spaceHeight > 0)) return PHONE_VIEWER_MIN_PX;

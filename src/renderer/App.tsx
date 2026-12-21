@@ -55,7 +55,9 @@ import {
   clampLayout,
   isCompactWindow,
   panelPlan,
+  phoneSideBySide,
   phoneViewerHeight,
+  phoneViewerWidth,
   loadLayout,
   responsiveLayout,
   resizePanel,
@@ -466,6 +468,9 @@ export default function App(): JSX.Element {
   // sizes that were chosen.
   const fitted = clampLayout(responsiveLayout(layout, windowWidth, windowHeight), space);
   const phoneViewerHeightPx = phoneViewerHeight(space.height);
+  // De lado, la imagen va al costado del panel y se reparte el ancho.
+  const sideBySide = phoneSideBySide(windowWidth, windowHeight);
+  const phoneViewerWidthPx = phoneViewerWidth(space.width);
   const dragOrigin = useRef<PanelLayout>(fitted);
   const latest = useRef<PanelLayout>(layout);
   latest.current = layout;
@@ -785,19 +790,33 @@ export default function App(): JSX.Element {
           <div ref={workspaceRef} className="flex min-h-0 flex-1 flex-col">
             {onePanel ? (
               /*
-                The picture on top at a height of its own, one panel under it,
-                and the chooser where a thumb reaches. PHONE_VIEWER_SHARE is a
-                share rather than a number of pixels because a phone upright and
-                a phone on its side are both in this class.
+                The picture, one panel, and the chooser where a thumb reaches.
+
+                Which way they sit depends on which way the phone is held, and
+                that is the whole point: upright the picture is on top and the
+                panel under it; sideways the picture goes BESIDE the panel,
+                because sideways there are 780 px of width and 360 of height,
+                and stacking rows into 360 leaves the picture about 40 px tall.
+                See phoneSideBySide.
               */
               <>
-                <main data-testid="phone-viewer" className="flex shrink-0" style={{ height: phoneViewerHeightPx }}>
-                  <PreviewViewport />
-                </main>
-                <div data-testid="phone-panel" data-panel={phonePanel} className="mt-1.5 flex min-h-0 flex-1 flex-col">
-                  <PanelSlot edge="bottom" className="flex min-h-0 flex-1 flex-col">
-                    {phonePanel === 'timeline' ? <Timeline /> : phonePanel === 'media' ? <MediaLibrary /> : <Inspector />}
-                  </PanelSlot>
+                <div className={sideBySide ? 'flex min-h-0 min-w-0 flex-1 gap-1.5' : 'contents'}>
+                  <main
+                    data-testid="phone-viewer"
+                    className={sideBySide ? 'flex min-w-0 shrink-0' : 'flex shrink-0'}
+                    style={sideBySide ? { width: phoneViewerWidthPx } : { height: phoneViewerHeightPx }}
+                  >
+                    <PreviewViewport />
+                  </main>
+                  <div
+                    data-testid="phone-panel"
+                    data-panel={phonePanel}
+                    className={sideBySide ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'mt-1.5 flex min-h-0 flex-1 flex-col'}
+                  >
+                    <PanelSlot edge={sideBySide ? 'right' : 'bottom'} className="flex min-h-0 min-w-0 flex-1 flex-col">
+                      {phonePanel === 'timeline' ? <Timeline /> : phonePanel === 'media' ? <MediaLibrary /> : <Inspector />}
+                    </PanelSlot>
+                  </div>
                 </div>
                 <PhoneTabs active={phonePanel} onPick={setPhonePanel} />
               </>

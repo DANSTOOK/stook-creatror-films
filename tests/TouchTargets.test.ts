@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUCH_GAP_PX, TOUCH_RADIUS_PX, TOUCH_TARGET_PX, edgeGrabPx, pointGrabPx } from '@renderer/layout/pointerTargets';
-import { EXPANDED_WINDOW_PX, MEDIUM_WINDOW_PX, PHONE_TIMELINE_MIN_PX, PHONE_VIEWER_FLOOR_PX, PHONE_VIEWER_MIN_PX, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneViewerHeight, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
+import { EXPANDED_WINDOW_PX, MEDIUM_WINDOW_PX, PHONE_TIMELINE_MIN_PX, PHONE_VIEWER_FLOOR_PX, PHONE_VIEWER_MIN_PX, PHONE_VIEWER_WIDTH_SHARE, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneSideBySide, phoneViewerHeight, phoneViewerWidth, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
 
 describe('how big a thing has to be to be hit with a finger', () => {
   it('is the 48dp floor Google asks for, with its 8dp of space', () => {
@@ -112,6 +112,49 @@ describe('the picture on a phone, with one panel under it', () => {
     for (const height of [420, 600, 740, 900, 1200]) {
       expect(phoneViewerHeight(height)).toBeLessThanOrEqual(Math.max(PHONE_VIEWER_MIN_PX, height / 2));
     }
+  });
+});
+
+describe('which way the phone layout turns', () => {
+  it('puts the picture beside the panel on a phone held sideways', () => {
+    // The real device: 2340x1080 at a ratio of 3, which is what came back
+    // from the APK.
+    expect(phoneSideBySide(780, 360)).toBe(true);
+    expect(phoneSideBySide(832, 384)).toBe(true);
+  });
+
+  it('leaves it above the panel upright, which is where it belongs', () => {
+    expect(phoneSideBySide(360, 780)).toBe(false);
+    expect(phoneSideBySide(390, 844)).toBe(false);
+  });
+
+  it('never turns a window that is not a phone', () => {
+    // A desktop window dragged wide and short is still a desktop window as
+    // long as it clears the compact height; past that it is a phone's shape
+    // and gets a phone's layout, which is the point.
+    expect(phoneSideBySide(1280, 800)).toBe(false);
+    expect(phoneSideBySide(1920, 1080)).toBe(false);
+    expect(phoneSideBySide(1000, 600)).toBe(false);
+  });
+
+  it('gives the picture a little over half the width, and the panel the rest', () => {
+    expect(PHONE_VIEWER_WIDTH_SHARE).toBeGreaterThan(0.5);
+    expect(PHONE_VIEWER_WIDTH_SHARE).toBeLessThan(0.65);
+    const picture = phoneViewerWidth(760);
+    expect(picture).toBe(426);
+    // What is left is a panel wide enough for a timeline worth reading: more
+    // than the track headers and a few seconds of ruler.
+    expect(760 - picture).toBeGreaterThan(TRACK_HEADER_COMPACT_PX * 2);
+  });
+
+  it('beats stacking by a wide margin on the device that complained', () => {
+    // Sideways the window is 360 tall. Stacked, the picture got what was left
+    // after the title bar, its own header, the transport and the tabs - about
+    // 120 px for the whole viewer, so some 44 of actual picture. Beside the
+    // panel it gets the full height instead.
+    const stacked = phoneViewerHeight(360 - 44 - 48);
+    expect(stacked).toBeLessThan(140);
+    expect(phoneViewerWidth(760)).toBeGreaterThan(stacked * 3);
   });
 });
 

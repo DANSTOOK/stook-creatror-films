@@ -876,6 +876,48 @@
     }
 
     /*
+      And the floor has two sides.
+    * 
+      Only the height was raised, and measured on a phone the icon buttons came
+      out 44 tall and 28 wide: about 9 mm one way and 4.7 the other. A thumb is
+      round. Pressed between two icons 28 apart it lands on the gap, or on the
+      wrong one, which is exactly the "some buttons do not react" that came back
+      from the first APK - they reacted, they were just never hit.
+
+      Only where there is nothing but an icon: a button carrying words is wider
+      than this already, so the floor never stretches one.
+    */
+    .tool-button:not(:has(> :not(svg))),
+    .tool-button.w-6,
+    .tool-button.w-7,
+    .tool-button.px-0 {
+      min-width: var(--control-h);
+    }
+
+    /*
+      Two in the title bar answer to neither: the app menu and the project's
+      name are their own buttons with their own height class.
+    */
+    [data-testid='app-menu-button'],
+    [data-testid='project-name'],
+    [data-testid='project-name'] button,
+    [data-testid='viewer-play'] {
+      min-height: var(--control-h);
+      min-width: var(--control-h);
+    }
+
+    /*
+      The track's name, which is how a track is renamed: 16 px tall, in a row
+      96 px tall that had room to spare. Not the full 44 - the row holds the
+      eye, the speaker and the lock as well, and they are the floor there - but
+      enough to be a target rather than a label that happens to be clickable.
+    */
+    .track-head-name,
+    [data-testid^='track-name'] {
+      min-height: 32px;
+    }
+
+    /*
       The same mistake as the splitter, in the media panel: the buttons over a
       clip's corner - add at the playhead, remove - are drawn transparent and
       only appear on hover, which a finger never does. Here it costs more than
@@ -1649,6 +1691,53 @@ section[data-section] > [id^='inspector-section-'],
  * La regla mira la ALTURA de la ventana y no el ancho, porque es la altura la
  * que falta: la misma pantalla de pie tiene sitio de sobra para el texto.
  */
+/*
+  The bar under the picture, on a narrow window.
+
+  It carries ten controls: the position, the length, five transport buttons,
+  loop, safe areas, the frame's shape, the playback resolution and full screen.
+  Side by side at a finger's size that is some 450 px of row, and a phone
+  upright has 372. They used to fit only because they were 28 px wide, which is
+  the same reason they could not be pressed; widened, they ran into each other
+  and the position printed over the play button.
+
+  So the row keeps what playback needs and drops what is a setting: the length
+  (the timeline shows it), the two ends (the timeline scrubs), the safe areas
+  (a framing guide), the frame's shape and the playback resolution - both of
+  them in Project settings, which is the Inspector tab one thumb away. Loop
+  stays: it is playback, and on a phone there is no R to press instead.
+
+  This is how the editors that live on Android do it. CapCut's player has the
+  position, a play button and full screen, and everything else is a sheet.
+*/
+@media (max-width: 899px) {
+  [data-testid='viewer-length'],
+  [data-testid='viewer-timecode-sep'],
+  [data-testid='viewer-to-start'],
+  [data-testid='viewer-to-end'],
+  [data-testid='toggle-safe-areas'],
+  [data-testid='viewer-aspect'],
+  [data-testid='viewer-aspect'] + label,
+  [data-testid='viewer-quality'],
+  label[for='viewer-aspect'],
+  label[for='viewer-quality'] {
+    display: none;
+  }
+}
+
+/*
+  The project's name sits in the middle of the title bar, over everything else
+  in it, which is fine while the strip is wide. In a narrow window it lands on
+  top of the buttons - on the phone it printed "Untitled project" across the
+  workspace picker. There it is not needed either: the panel under it carries
+  the same name in its own header.
+*/
+@media (max-width: 899px), (max-height: 520px) {
+  .title-bar-center {
+    display: none;
+  }
+}
+
 @media (max-height: 520px) {
   [data-testid='viewer-empty'] p {
     display: none;

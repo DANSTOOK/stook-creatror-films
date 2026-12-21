@@ -2320,7 +2320,7 @@ export function Timeline(): JSX.Element {
                     <button
                       type="button"
                       title={t('timeline.renameHint')}
-                      className="min-w-0 flex-1 truncate text-left text-xs font-medium text-slate-200"
+                      className="track-head-name min-w-0 flex-1 truncate text-left text-xs font-medium text-slate-200"
                       onDoubleClick={() => setRenamingTrackId(track.id)}
                     >
                       {track.name}

@@ -233,7 +233,7 @@ export function PreviewViewport(): JSX.Element {
   // Centred, the play in the very middle: to the start, a frame back, play, a frame on, to the end.
   const transportButtons = (
     <div className="flex items-center gap-1.5">
-      <button type="button" className="tool-button w-7 px-0" onClick={() => transport.seek(0)} {...tip(t('viewer.toStart'), { shortcut: 'Home' })}>
+      <button type="button" data-testid="viewer-to-start" className="tool-button w-7 px-0" onClick={() => transport.seek(0)} {...tip(t('viewer.toStart'), { shortcut: 'Home' })}>
         <ChevronFirst size={16} />
       </button>
       <button type="button" className="tool-button w-7 px-0" onClick={() => transport.step(-1)} {...tip(t('viewer.previousFrame'), { shortcut: '←' })}>
@@ -251,7 +251,7 @@ export function PreviewViewport(): JSX.Element {
       <button type="button" className="tool-button w-7 px-0" onClick={() => transport.step(1)} {...tip(t('viewer.nextFrame'), { shortcut: '→' })}>
         <SkipForward size={16} />
       </button>
-      <button type="button" className="tool-button w-7 px-0" onClick={() => transport.seek(length)} {...tip(t('viewer.toEnd'), { shortcut: 'End' })}>
+      <button type="button" data-testid="viewer-to-end" className="tool-button w-7 px-0" onClick={() => transport.seek(length)} {...tip(t('viewer.toEnd'), { shortcut: 'End' })}>
         <ChevronLast size={16} />
       </button>
     </div>
@@ -326,7 +326,7 @@ export function PreviewViewport(): JSX.Element {
       <span data-testid="viewer-timecode" className="timecode text-base font-semibold text-slate-100" title={t('viewer.positionHint')}>
         {timecode}
       </span>
-      <span aria-hidden className="text-xs text-slate-400">
+      <span data-testid="viewer-timecode-sep" aria-hidden className="text-xs text-slate-400">
         /
       </span>
       <span data-testid="viewer-length" className="timecode truncate text-xs text-slate-400" title={t('viewer.lengthHint')}>

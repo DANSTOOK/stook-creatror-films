@@ -275,7 +275,7 @@ export function TitleBar({
 
           {/* The open project, in the middle, renamed with a click. The rest
               of the strip still drags the window. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex h-full items-center justify-center">
+          <div className="title-bar-center pointer-events-none absolute inset-x-0 top-0 flex h-full items-center justify-center">
             <div className="pointer-events-auto">
               <ProjectNameField active={active} path={projectPath} dirty={dirty} />
             </div>
