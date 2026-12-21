@@ -77,26 +77,47 @@ jobs:
 
           want=$(grep -oE 'compileSdk *= *[0-9]+' "$app" | grep -oE '[0-9]+' | head -1)
           [ -n "$want" ] || { echo "::error::no se pudo leer compileSdk de $app"; exit 1; }
+          echo "la plantilla pide compileSdk $want"
 
-          have=$("$sdkm" --list 2>/dev/null \
-            | grep -oE 'platforms;android-[0-9]+' \
-            | grep -oE '[0-9]+$' | sort -n | tail -1)
-          [ -n "$have" ] || { echo "::error::el sdkmanager no lista ninguna plataforma"; exit 1; }
+          # Se prueba a instalar y se baja si no se puede, en vez de decidirlo
+          # por lo que el sdkmanager dice que existe: en la ejecución #4 listaba
+          # la 37 como disponible y luego la instalación falló igual. Probar es
+          # lo único que no miente.
+          use=""
+          for n in $(seq "$want" -1 $((want - 4))); do
+            echo "== probando platforms;android-$n"
+            if echo "y" | "$sdkm" --install "platforms;android-$n" > "/tmp/sdk-$n.log" 2>&1; then
+              use=$n
+              echo "instalada platforms;android-$n"
+              break
+            fi
+            echo "-- no se pudo; últimas líneas:"
+            tail -n 5 "/tmp/sdk-$n.log" || true
+          done
 
-          echo "la plantilla pide $want; la más alta publicada es $have"
-          use=$want
-          if [ "$want" -gt "$have" ]; then
-            use=$have
-            echo "::warning::platforms;android-$want no existe todavía; se compila contra la $use"
+          if [ -z "$use" ]; then
+            echo "::error::ninguna plataforma entre $want y $((want - 4)) se pudo instalar"
+            for n in $(seq "$want" -1 $((want - 4))); do
+              tail -n 3 "/tmp/sdk-$n.log" 2>/dev/null \
+                | while IFS= read -r l; do echo "::error::android-$n: ${l}"; done
+            done
+            exit 1
+          fi
+
+          if [ "$use" != "$want" ]; then
+            echo "::warning::platforms;android-$want no se pudo instalar; se compila contra la $use"
             sed -i "s/compileSdk = $want/compileSdk = $use/" "$app"
           fi
 
-          bt=$("$sdkm" --list 2>/dev/null \
-            | grep -oE "build-tools;$use\.[0-9]+\.[0-9]+" \
-            | sort -V | tail -1)
-          [ -n "$bt" ] || bt="build-tools;$use.0.0"
-          echo "compilando contra android-$use con $bt"
-          echo "y" | "$sdkm" --install "platforms;android-$use" "$bt"
+          # Las build-tools van por su cuenta: de la 37 hay aunque no haya
+          # plataforma 37, así que se prueban de la más alta hacia abajo.
+          for v in "$want.0.0" "$use.1.0" "$use.0.0"; do
+            if echo "y" | "$sdkm" --install "build-tools;$v" >/dev/null 2>&1; then
+              echo "build-tools;$v instaladas"
+              break
+            fi
+          done
+          echo "compilando contra android-$use"
 
       # El log completo de una ejecución solo se descarga con autenticación, así
       # que si falla, las líneas de error se publican como anotaciones: eso sí se
