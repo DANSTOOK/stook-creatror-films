@@ -1,0 +1,357 @@
+# Llevar el editor a Android: estudio de viabilidad y plan de QA
+
+**Rama:** `qa/android-port` · **Fecha:** 20 de diciembre de 2026 · **Estado:** estudio, no implementación
+
+Este documento no cambia el aplicativo. Mide lo que hay, dice qué sobrevive a un
+teléfono o una tableta y qué no, y propone un camino con su plan de pruebas. Todo
+lo que afirma sobre Android está tomado de páginas oficiales, citadas al final;
+donde la fuente oficial no responde, lo digo en vez de rellenarlo.
+
+---
+
+## 1. Lo que hay hoy, medido
+
+| Parte | Líneas | Dónde corre | ¿Sobrevive a Android? |
+|---|---:|---|---|
+| Renderer (React + WebGL) | 85 508 | Chromium | **Sí**, casi entero |
+| → motor (`engine/`) | 7 742 | WebGL2 + WebCodecs | Sí, con reservas de memoria |
+| → efectos (`fx/`) + color | 4 323 | shaders GLSL | Sí |
+| → componentes de interfaz | 35 735 | DOM | Sí, pero el **diseño** no cabe |
+| Proceso principal | 12 531 | Node.js | **No**: hay que reescribirlo |
+| → ffmpeg (exportar, medios) | ~2 900 | binario nativo | Reemplazo o recompilación |
+| → matting (ONNX) | 1 231 | `onnxruntime-node` | Reemplazo |
+| → voz (TTS) + subtítulos | 3 171 | servicios + binarios | Depende del proveedor |
+| → Directo (RTMP) | 278 | ffmpeg | Reemplazo |
+| **Superficie IPC** | **166 canales** | `contextBridge` | Cada uno hay que reimplementarlo |
+
+**El dato que manda: 85 % del código es la página; el 12 % restante es todo lo
+que Android no tiene.** No es un puerto de la interfaz, es una reescritura de la
+capa nativa con la interfaz intacta.
+
+### Lo que ya está a favor
+
+- **El toque ya funciona.** `tests/ui/touch.mjs` prueba seis gestos reales en la
+  línea de tiempo y el visor: tocar para seleccionar, arrastrar un clip, deslizar,
+  pellizcar para acercar, mantener para el menú, arrastrar un título. La entrada
+  está escrita con **Pointer Events** (43 `onPointerDown`, 26 `onPointerMove`), no
+  con eventos de ratón — justo lo que hay que tener.
+- **El motor es WebGL2 puro** (6 shaders, un solo paso de color) y el
+  exportador ya tiene una ruta **WebCodecs** que codifica en la GPU sin sacar
+  píxeles del dispositivo.
+- **Sin módulos nativos en el renderer.** `gl-matrix`, `twgl.js`, `tone`, `zustand`:
+  todo JavaScript.
+
+### Lo que está en contra
+
+- **Electron no corre en Android.** No existe, no está planeado, no hay atajo.
+- **Diseño fijo de escritorio:** ventana mínima **1024×640**, cuatro paneles
+  redimensionables a la vez, 260 px de medios + 300 px de inspector + 300 px de
+  línea de tiempo. En toda la interfaz hay **6 usos** de breakpoints responsive
+  (`sm:`, `md:`, `lg:`). Es decir: prácticamente ninguno.
+- **ffmpeg como proceso hijo** en 32 archivos del proceso principal.
+
+---
+
+## 2. Cómo se hace el puerto: tres caminos
+
+### A. Tauri 2 — recomendado
+
+Tauri 2 sí tiene Android. La página oficial pide Android Studio, el SDK
+Platform, Platform-Tools, **NDK (Side by side)**, Build-Tools y las Command-line
+Tools, con `JAVA_HOME`, `ANDROID_HOME` y `NDK_HOME`, y cuatro objetivos de Rust:
+
+```
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+```
+
+La página **no fija** una versión mínima de Android ni de NDK — hay que
+comprobarlo en el proyecto real.
+
+Sobre el motor web, Tauri es explícito: *«Tauri uses the system Android WebView,
+which is based on Chromium. Tauri does not bundle a WebView with your app, so the
+runtime version depends on the device's currently selected WebView provider.»*
+
+**Eso es lo importante y es un riesgo real:** el motor que ejecuta tu editor no lo
+eliges tú, lo elige el teléfono. En la práctica WebView es un componente
+actualizable del sistema, así que en un móvil con Play Services al día será
+Chromium reciente; en uno sin ellos, no.
+
+A favor: el proceso principal se reescribe en **Rust**, que compila para
+`aarch64` y puede llamar a las API de Android por JNI — justo lo que hace falta
+para MediaCodec. El binario resultante es una fracción del de Electron.
+
+### B. Capacitor
+
+API 26+ (Android 8 o posterior). Cita oficial: *«Capacitor requires an Android
+WebView with Chrome version 60 or later. On Android 8-9, Google Chrome provides
+the WebView. On Android 10+ Capacitor uses the Android System WebView.»*
+
+Más fácil de arrancar que Tauri, pero el "backend" son plugins Java/Kotlin y hay
+que escribir uno por cada cosa nativa. Con **166 canales IPC**, eso es mucho
+plugin. Y Chrome 60 como suelo es demasiado viejo para WebCodecs.
+
+### C. PWA
+
+Cero capa nativa, pero también cero MediaCodec, cero sistema de archivos de
+verdad y cero exportación seria. Sirve de demostración, no de editor.
+
+**Decisión propuesta: Tauri 2.** Rust por JNI es el único camino a MediaCodec sin
+escribir un plugin por función.
+
+---
+
+## 3. Renderización y CPU de teléfono: lo que de verdad cambia
+
+### 3.1 Exportar: ffmpeg.wasm **no**, MediaCodec **sí**
+
+El comentario que ya está en `EncoderPipeline.ts` acertó en escritorio y acierta
+más aquí: ffmpeg.wasm *«costaría un orden de magnitud en rendimiento»*. La propia
+documentación de ffmpeg.wasm lo admite: incluso la versión multihilo es
+«significativamente más lenta» que nativo, y los hilos exigen `SharedArrayBuffer`
+con aislamiento de origen. Un transcode de 1080p medido en un i5 de 11.ª
+generación: **5,2 s nativo frente a 60,4 s en WASM multihilo** — y eso en un
+escritorio, con ventilador.
+
+Lo que Android **sí garantiza** (tabla oficial de formatos):
+
+| Códec | Decodificador | Codificador |
+|---|---|---|
+| H.264 Baseline | siempre | Android 3.0+ |
+| H.264 Main | siempre | Android 6.0+ (*«decoder required, encoder recommended»*) |
+| HEVC | Android 5.0+ | **no garantizado** |
+| VP8 | Android 2.3.3+ | Android 4.3+ |
+| VP9 | Android 4.4+ | **no garantizado** |
+| AV1 | Android 10+ | Android 14+ (obligatorio desde 14) |
+| APV | Android 16+ | Android 16+ (obligatorio desde 16) |
+
+**Conclusión de entrega: H.264 Main es el único objetivo seguro.** HEVC y VP9 se
+ofrecen solo si `MediaCodecList.findDecoderForFormat` los encuentra — la propia
+documentación de `MediaCodec` recomienda preguntar antes en vez de suponer.
+
+Dos avisos de la documentación oficial de `MediaCodec` que afectan al diseño:
+
+- *«you should use a Surface for raw video data to improve codec performance»* —
+  el compositor debería escribir en el `Surface` del codificador, **sin
+  `readPixels`**. Hoy la ruta en crudo lee de vuelta la GPU y manda ~33 MB por
+  segundo de 4K por IPC; en un móvil eso es inviable.
+- *«holding onto input and/or output buffers may stall the codec, and this
+  behavior is device dependent»* — el bucle de exportación tiene que soltar cada
+  búfer de inmediato. Y en modo asíncrono, que es el preferido desde Lollipop.
+- Desde Android 12 los codificadores imponen **un suelo mínimo de calidad** en VBR
+  entre 320×240 y 1920×1080: un bitrate muy bajo puede no obedecerse.
+
+### 3.2 WebCodecs: puede valer, pero hay que medirlo
+
+Chrome escoge hardware por defecto y **cae a software en silencio** si no lo
+encuentra; con `prefer-hardware` lo trata como requisito. En un teléfono, caer a
+software no es "más lento": es la batería y el calor. Por eso la ruta de
+exportación debe **exigir** hardware y, si no lo hay, bajar la resolución en vez
+de codificar por software.
+
+No encontré fuente oficial que diga qué códecs enruta Chrome en Android a
+MediaCodec por WebCodecs. **Eso se mide en el dispositivo**, con
+`VideoEncoder.isConfigSupported()` y `chrome://media-internals`. Es la primera
+prueba que hay que hacer antes de comprometerse con nada.
+
+### 3.3 WebGL2 y WebGPU
+
+WebGPU llegó a Chrome en Android en **Chrome 121**, activado por defecto en
+**Android 12 o posterior** y solo en GPU **Qualcomm o ARM**. No encontré fuente
+oficial sobre WebGPU ni WebGL2 en **Android WebView**, que es lo que de verdad
+importa para Tauri. Hay que comprobarlo en dispositivo.
+
+**Plan: quedarse en WebGL2.** Los 6 shaders ya están escritos para él y es el
+denominador común.
+
+### 3.4 Memoria: el muro de verdad
+
+Android *«sets a hard limit on the heap size for each app»*, y el límite varía
+por dispositivo. `getMemoryClass()` devuelve megabytes: *«the baseline Android
+memory class is 16 ... some devices with more memory may return 24 or even
+higher»*. `largeHeap` sube ese techo, pero la documentación advierte que *«most
+applications should not need this amount of memory»*.
+
+Y la frase que decide el diseño: *«any memory an app modifies ... remains resident
+in RAM and cannot be paged out»*. No hay memoria virtual que te salve.
+
+Un solo fotograma 4K RGBA son **33 MB**. La caché de texturas de hoy está pensada
+para una máquina con 16 GB. En un móvil:
+
+- techo de **1080p** por defecto, 4K solo donde el dispositivo lo declare;
+- caché de texturas dimensionada desde `getMemoryClass()`, no fija;
+- descodificar a `VideoFrame` y cerrarlo en el acto, nunca acumular fotogramas;
+- proxies obligatorios por encima de 1080p, no opcionales como en escritorio.
+
+### 3.5 Calor: el límite que no se ve
+
+Esta es la diferencia que la gente olvida. Android lo dice sin rodeos: *«Mobile
+SoCs and Android have more dynamic performance behaviors than desktops and
+consoles. These behaviors include thermal state management, varying CPU clocks,
+and varying CPU core types.»*
+
+Un teléfono no rinde lo mismo en el minuto 1 que en el minuto 5. Una exportación
+larga se ralentiza sola. Las API oficiales (ADPF) son:
+
+- **Thermal API** — *«Monitor the thermal state of a device so that the
+  application can proactively adjust workload before it becomes unsustainable»*;
+- **Fixed Performance Mode** — para medir sin que el reloj varíe: **imprescindible
+  para que nuestras baterías A/B signifiquen algo**;
+- **Power Efficiency Mode** (`PerformanceHintManager.Session`, Android 15).
+
+Sin Fixed Performance Mode, cualquier comparación A/B en un teléfono mide el calor
+del aparato, no el código. Esa es la regla A/B intercalada de esta casa, llevada
+a Android.
+
+---
+
+## 4. La interfaz: qué se adapta y cómo
+
+Los cortes oficiales de Android (window size classes) son:
+
+| Clase | Ancho | Alto |
+|---|---|---|
+| Compact | < 600 dp | < 480 dp |
+| Medium | 600–839 dp | 480–899 dp |
+| Expanded | 840–1199 dp | ≥ 900 dp |
+| Large | 1200–1599 dp | — |
+| Extra-large | ≥ 1600 dp | — |
+
+Y la regla que más va a doler: **el objetivo táctil mínimo es 48×48 dp, separado
+por 8 dp**. Cita oficial: *«A touch target of 48x48dp results in a physical size
+of about 9mm, regardless of screen size.»* También: *«Touch targets extend beyond
+the visual bounds of an element»* — el icono puede verse de 24 dp si el área
+táctil llega a 48.
+
+Google añade que hay que *«avoid bad user experiences like compatibility modes and
+letterboxing»* y soportar toda orientación y tamaño de ventana.
+
+### Qué significa para este editor
+
+| Clase | Dispositivo | Diseño propuesto |
+|---|---|---|
+| Compact (< 600 dp) | teléfono | **Un panel a la vez.** Visor arriba fijo, abajo una pestaña: Medios / Línea de tiempo / Inspector. El inspector, hoja inferior. |
+| Medium (600–839) | tableta pequeña, teléfono apaisado | Visor + línea de tiempo siempre; medios e inspector en cajón. |
+| Expanded (≥ 840) | tableta 10"+ | **Los cuatro paneles de hoy**, que es justo para lo que está escrito el diseño. |
+
+El mínimo actual de ventana (1024×640) cae dentro de *Expanded*: **una tableta de
+10 pulgadas apaisada ya puede con la interfaz de hoy casi sin tocarla.** Una
+tableta de 10" ronda los 1280×800 dp. Ese es el primer objetivo sensato, y el más
+barato con diferencia.
+
+Un teléfono, en cambio, es rediseño de verdad: 360 dp de ancho contra 860 dp de
+paneles fijos.
+
+### Trabajo concreto de interfaz
+
+1. Un `useWindowSize()` con los tres cortes oficiales, y `layoutSizes.ts`
+   devolviendo un diseño por clase en vez de uno fijo.
+2. Auditoría de objetivos táctiles a 48 dp: los tiradores de los clips, las asas
+   de recorte, los puntos de fotograma clave y las manijas de los bordes de panel
+   son hoy de pocos píxeles. Se agrandan **las zonas táctiles sin agrandar el
+   dibujo**, que es lo que la guía permite expresamente.
+3. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
+   Android: pasa a ser un menú en la página. La paleta de comandos ya se alimenta
+   del mismo modelo de menú, así que esa parte se conserva.
+4. Teclado: se mantiene (teclados Bluetooth en tabletas), pero nada puede
+   depender solo de él.
+5. Clic derecho → mantener pulsado. **Ya está hecho** (paso 5 de `touch.mjs`).
+
+---
+
+## 5. Lo que no viaja
+
+| Función | Por qué | Qué hacer |
+|---|---|---|
+| **Directo / RTMP** | ffmpeg + sockets en el principal | Rust + MediaCodec, o dejarlo fuera de la v1 |
+| **Recorte de fondo (ONNX)** | `onnxruntime-node` no tiene Android | ONNX Runtime Mobile con NNAPI, o quitarlo |
+| **Segundo monitor** | Android no tiene ventanas sueltas así | Quitar; usar pantalla completa |
+| **Aceleración NVENC/QSV** | API de escritorio | MediaCodec |
+| **Diálogos de archivo** | `dialog.showOpenDialog` | Storage Access Framework |
+| **Captura de pantalla** | API de escritorio | MediaProjection |
+| **Plantillas / proyectos** | rutas de archivo | Almacenamiento con alcance (scoped storage) |
+
+---
+
+## 6. Plan de QA
+
+### Fase 0 — Medir antes de prometer (1 semana, sin escribir puerto)
+
+Una página de prueba, servida a un teléfono y a una tableta reales, que conteste:
+
+| # | Pregunta | Cómo | Criterio |
+|---|---|---|---|
+| 0.1 | ¿Hay WebGL2 en el WebView del aparato? | `getContext('webgl2')` + `MAX_TEXTURE_SIZE` | ≥ 4096 |
+| 0.2 | ¿Los 6 shaders compilan y dan el mismo color? | el `gradeCheck` de esta casa, en el móvil | < 1/255 de diferencia |
+| 0.3 | ¿Hay `VideoEncoder` por hardware? | `isConfigSupported` con `prefer-hardware` | H.264 Main 1080p sí |
+| 0.4 | ¿A cuántos fps compone 1080p? | el banco de pruebas de hoy | ≥ 24 fps |
+| 0.5 | ¿Cuánto aguanta antes de calentarse? | 5 min componiendo, Thermal API | caída < 30 % |
+| 0.6 | ¿Cuánta memoria hay? | `getMemoryClass()` en varios | fija el techo real |
+
+**Si 0.3 falla, el proyecto cambia de forma**: habría que exportar por JNI a
+MediaCodec desde el principio, no por WebCodecs. Por eso va primero.
+
+### Fase 1 — Tableta apaisada (la fruta madura)
+
+Objetivo: tableta de 10" en *Expanded*, donde la interfaz actual casi vale.
+Entrega: importar, cortar, color, títulos, exportar 1080p H.264.
+Fuera: Directo, matting, segundo monitor.
+
+Pruebas: toda la batería de UI que ya existe, corriendo contra el WebView
+(Playwright se conecta por depuración remota), más las de Fase 0 en cada
+compilación.
+
+### Fase 2 — Teléfono
+
+El rediseño *Compact*, la auditoría de 48 dp, y las pruebas de gestos de
+`touch.mjs` repetidas a 360 dp de ancho.
+
+### Fase 3 — Lo nativo
+
+MediaCodec por JNI, SAF, MediaProjection, ONNX móvil.
+
+### Reglas de medición
+
+- **A/B intercalado siempre**, como en escritorio, y además **con Fixed
+  Performance Mode activado**: sin él se mide el calor, no el código.
+- Tres dispositivos como mínimo: uno de gama alta reciente, uno de gama media de
+  dos años, una tableta.
+- Nada se da por bueno en emulador: el emulador no tiene ni el WebView ni los
+  codecs ni el calor del aparato real.
+
+---
+
+## 7. Lo que yo haría
+
+**Fase 0 primero, y nada más, hasta que esté medida.** Cuesta una semana y decide
+si el resto del plan es de tres meses o de nueve. Las dos preguntas que lo
+deciden son 0.3 (codificador por hardware desde el WebView) y 0.5 (calor).
+
+Y si hubiera que elegir una sola cosa: **la tableta apaisada**. La interfaz ya
+está escrita para ese tamaño, el toque ya funciona y probado, y el 85 % del código
+viaja sin tocarlo. El teléfono es otro producto, no otra resolución.
+
+---
+
+## Fuentes
+
+Páginas oficiales consultadas el 20 de diciembre de 2026:
+
+- [Tauri 2 — Prerequisites](https://v2.tauri.app/start/prerequisites/)
+- [Tauri 2 — Webview Versions](https://v2.tauri.app/reference/webview-versions/)
+- [Capacitor — Android](https://capacitorjs.com/docs/android)
+- [Android — Adaptive apps](https://developer.android.com/adaptive-apps)
+- [Android — Window size classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/window-size-classes)
+- [Google — Touch target size (accesibilidad)](https://support.google.com/accessibility/android/answer/7101858)
+- [Android — MediaCodec](https://developer.android.com/reference/android/media/MediaCodec)
+- [Android — Supported media formats](https://developer.android.com/guide/topics/media/platform/supported-formats)
+- [Android — Memory overview](https://developer.android.com/topic/performance/memory-overview)
+- [Android — ActivityManager](https://developer.android.com/reference/android/app/ActivityManager)
+- [Android — ADPF](https://developer.android.com/games/optimize/adpf)
+- [Chrome — WebGPU en Android (Chrome 121)](https://developer.chrome.com/blog/new-in-webgpu-121)
+- [Chrome — Video processing with WebCodecs](https://developer.chrome.com/docs/web-platform/best-practices/webcodecs)
+
+No respondidas por fuente oficial, y por tanto marcadas arriba como pendientes de
+medir en dispositivo: WebGPU y WebGL2 dentro de **Android WebView**; qué códecs
+enruta Chrome en Android a MediaCodec a través de WebCodecs; los límites de
+memoria nativa y de GPU (la documentación solo cubre el heap de Java); y la
+versión mínima de Android de Tauri 2.
