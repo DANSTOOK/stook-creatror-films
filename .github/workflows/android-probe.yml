@@ -126,7 +126,11 @@ jobs:
         working-directory: tools/android-probe
         run: |
           set -o pipefail
-          if ! npx tauri android build --apk --debug 2>&1 | tee /tmp/apk-build.log; then
+          # Solo arm64: sin --target salía UN apk universal con las cuatro
+          # arquitecturas dentro, 442 MB para una página que mide el aparato.
+          # arm64 es lo que lleva cualquier móvil o tableta de hoy; para un
+          # emulador x86 habría que añadir su objetivo aquí.
+          if ! npx tauri android build --apk --target aarch64 --debug 2>&1 | tee /tmp/apk-build.log; then
             echo "::group::Las últimas 150 líneas"
             tail -n 150 /tmp/apk-build.log
             echo "::endgroup::"
@@ -150,7 +154,8 @@ jobs:
             echo "Es de **depuración**, firmado con la clave de depuración de Android."
             echo "Sirve para medir en un aparato propio; no es una versión para distribuir."
             echo
-            echo "En un móvil o tableta de hoy, instala el de **arm64**."
+            echo "Va compilado para **arm64**, que es lo que lleva cualquier"
+            echo "móvil o tableta de hoy. En un emulador x86 no arranca."
             echo
             echo "| Archivo | Tamaño |"
             echo "|---|---:|"

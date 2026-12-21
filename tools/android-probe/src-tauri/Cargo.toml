@@ -23,3 +23,14 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-log = "2"
+
+# El APK de depuración salía de 442 MB: el .so de UNA arquitectura pesa 122 MB
+# sin tocar. Medido con el llvm-strip del NDK sobre ese mismo archivo:
+#   sin tocar           122,0 MB
+#   --strip-debug        21,3 MB
+#   strip completo       12,2 MB
+# Se quita la información de depuración pero NO los símbolos: si la sonda se cae
+# en el aparato de alguien, los nombres de función son justo lo que hace falta,
+# y los 9 MB que cuestan valen eso.
+[profile.dev]
+strip = "debuginfo"
