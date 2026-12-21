@@ -855,6 +855,32 @@
     .button-primary {
       min-height: var(--control-h);
     }
+
+    /*
+      The same mistake as the splitter, in the media panel: the buttons over a
+      clip's corner - add at the playhead, remove - are drawn transparent and
+      only appear on hover, which a finger never does. Here it costs more than
+      a handle, because dragging a clip from the panel onto the timeline is not
+      a gesture a finger has: HTML drag and drop never fires for touch. So the
+      "+" is the only way a clip gets onto the timeline by hand, and it was
+      invisible. Now it is in view.
+
+      Remove goes the other way, and follows what the track headers did: out of
+      the corner and into the menu a long press opens, where it is already
+      marked as destructive. It deletes with no undo of any kind, and 40px of
+      it beside the one way in is a clip lost to a fat thumb.
+
+      Two classes deep on purpose: one would only tie with Tailwind's own
+      opacity-0, which is printed later and would win.
+    */
+    .media-tile .media-actions,
+    .row-item .media-actions {
+      opacity: 1;
+    }
+
+    .media-actions .media-action-remove {
+      display: none;
+    }
   }
 
   /* The dense size, for icon buttons in rows that repeat (track headers, lists). */

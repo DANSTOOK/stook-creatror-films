@@ -343,7 +343,12 @@ panel **sin tocar la imagen**, y que al volver a ensanchar la ventana el editor 
 siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 35/35, `workspaces` 5/5, `track-rows` 10/10).
 
-### Trabajo de interfaz que queda
+### Lo que quedaba de interfaz, y lo que apareció al comprobarlo
+
+De los tres puntos que este documento apuntaba como pendientes, dos ya estaban
+hechos y el tercero se mantiene. Lo que sí salió de ir a mirarlos uno por uno
+fueron **dos fallos de verdad**, los dos de la misma familia: una pieza que solo
+se ve al pasar el ratón por encima, cosa que un dedo no hace nunca.
 
 1. **El menú de la aplicación ya es un menú en la página**, y esto corrige lo
    que este documento decía antes. `appMenu.ts` construye el modelo, pero la
@@ -365,6 +370,32 @@ siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 2. Teclado: se mantiene (teclados Bluetooth en tabletas), pero nada puede
    depender solo de él.
 3. Clic derecho → mantener pulsado. **Ya está hecho** (paso 5 de `touch.mjs`).
+4. **Meter un clip en la línea de tiempo: la única puerta estaba invisible.**
+   Arrastrar desde el panel de medios hasta la línea de tiempo **no es un gesto
+   que un dedo tenga**: el arrastrar y soltar de HTML no se dispara nunca con el
+   tacto, y no hay forma de emularlo desde la página. Así que la puerta que
+   queda es el botón **«+»** de la esquina de la ficha, «añadir en el cursor»… y
+   ese botón se dibuja transparente y solo aparece **al pasar el ratón por
+   encima**. Medido en la aplicación real con el tacto activado (paso 12 de
+   `touch.mjs`): **opacidad 0** antes, **1** ahora.
+
+   Que se pueda *pulsar* no era el problema —un botón con opacidad 0 sigue
+   recibiendo el toque, y la prueba lo confirma: el clip entra igual— sino que no
+   había forma de **saber que estaba ahí**. Un dedo tenía exactamente dos
+   caminos, los dos a ciegas.
+
+   La papelera que vive a su lado va en sentido contrario, y sigue lo que ya se
+   hizo con las cabeceras de pista: **se sale de la esquina y se queda en el menú
+   de la pulsación larga**, donde ya estaba y además marcada como destructiva.
+   `removeAsset` es un `set` pelado, **sin ningún deshacer**: 40 px de papelera
+   pegados a la única puerta de entrada son un clip perdido por un pulgar gordo.
+   El menú de la pulsación larga, por cierto, es más completo que la esquina:
+   añadir en el cursor, añadir al final, añadir en pista nueva, mover a una
+   carpeta y quitar.
+
+   Nada de esto cambia en el escritorio: la regla vive dentro de
+   `@media (pointer: coarse)`, y en este portátil esa consulta solo da verdadero
+   cuando la prueba enciende la emulación táctil.
 
 ---
 

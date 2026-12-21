@@ -20,7 +20,9 @@ import { _electron as electron } from 'playwright';
  *      zoom out;
  *   5. a finger held still on a clip opens its menu, where a mouse right-clicks;
  *   6. in the viewer, a finger drags a title about;
- *   7. nothing in the page's errors or the app's log.
+ *   7. the "+" that puts a clip on the timeline can be seen by a finger, which
+ *      is the only way in: a drag from the media panel never fires for touch;
+ *   8. nothing in the page's errors or the app's log.
  *
  * Writes only into its own work folder. Needs a build (npm run build). The window is never shown.
  */
@@ -426,6 +428,40 @@ async function main() {
     check('the picture keeps the width on a tablet held upright',
       tablet.mainWidth > tablet.window * 0.9 && tablet.columns.length === 0,
       `main ${tablet.mainWidth} y lienzo ${tablet.viewerWidth} de ${tablet.window}px; columnas laterales ${tablet.columns.length ? tablet.columns.join(' + ') : 'ninguna'}`);
+
+    /* 12. The only way in, for a finger ------------------------------------------------------- */
+    console.log('12. putting a clip on the timeline with a finger');
+    // Back to a desktop width: the media panel is a drawer below 1280.
+    await window.setViewportSize({ width: 1600, height: 1000 });
+    await window.waitForTimeout(350);
+    const clipsBefore = await window.evaluate(() => Object.keys(window.__scfStore.getState().project.clips).length);
+    const corner = await window.evaluate(() => {
+      const add = document.querySelector('[data-testid="asset-add"]');
+      const remove = document.querySelector('[data-testid="asset-remove"]');
+      const group = add?.closest('.media-actions');
+      const box = add?.getBoundingClientRect();
+      return {
+        found: Boolean(add),
+        opacity: group ? Number(getComputedStyle(group).opacity) : -1,
+        height: box ? Math.round(box.height) : 0,
+        width: box ? Math.round(box.width) : 0,
+        at: box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null,
+        removeShown: remove ? getComputedStyle(remove).display !== 'none' : false,
+        // What is actually under that point: a button covered by something else
+        // is no better than an invisible one.
+        under: box ? (document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('[data-testid]')?.dataset.testid ?? 'nada') : 'nada',
+      };
+    });
+    check('the one way a finger has of adding a clip is in view, with no hover',
+      corner.found && corner.opacity === 1 && corner.height >= 40 && corner.under === 'asset-add',
+      `+ de ${corner.width}x${corner.height}px, opacidad ${corner.opacity}, debajo del punto: ${corner.under}`);
+    check('and the delete next to it, which nothing undoes, is gone from the corner',
+      corner.found && !corner.removeShown,
+      `papelera a la vista: ${corner.removeShown}`);
+    if (corner.at) await tap(corner.at);
+    const clipsAfter = await window.evaluate(() => Object.keys(window.__scfStore.getState().project.clips).length);
+    check('and a finger on it does put the clip on the timeline', clipsAfter === clipsBefore + 1, `${clipsBefore} -> ${clipsAfter} clips`);
+
 
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {

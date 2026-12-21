@@ -270,9 +270,15 @@ export const AssetItem = memo(function AssetItem({
 
   // Over the picture's corner, on hover or keyboard focus: nothing moves.
   // A missing clip keeps its Relink button in view - it is what it needs.
+  //
+  // Under a thick pointer that hover never comes, so index.css keeps this group
+  // in view and takes the Remove button out of it. Dragging a clip onto the
+  // timeline is a gesture a finger does not have at all - HTML drag and drop
+  // never fires for touch - which leaves this "+" the only way in; and a delete
+  // that nothing undoes should not sit a thumb's width from the way in.
   const actions = (
     <span
-      className={`absolute flex items-center gap-0.5 rounded-control bg-panel-950/90 p-0.5 shadow-md shadow-black/40 transition-opacity duration-100 ${
+      className={`media-actions absolute flex items-center gap-0.5 rounded-control bg-panel-950/90 p-0.5 shadow-md shadow-black/40 transition-opacity duration-100 ${
         grid ? 'right-1 top-1' : 'right-1 top-1/2 -translate-y-1/2'
       } ${asset.missing && onRelink ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
     >
@@ -293,6 +299,7 @@ export const AssetItem = memo(function AssetItem({
       ) : (
         <button
           type="button"
+          data-testid="asset-add"
           className="tool-button tool-button-dense w-6 px-0"
           disabled={asset.missing}
           onClick={(event) => {
@@ -306,7 +313,8 @@ export const AssetItem = memo(function AssetItem({
       )}
       <button
         type="button"
-        className="tool-button tool-button-dense w-6 px-0 hover:text-red-400"
+        data-testid="asset-remove"
+        className="media-action-remove tool-button tool-button-dense w-6 px-0 hover:text-red-400"
         onClick={(event) => {
           event.stopPropagation();
           onRemove();
