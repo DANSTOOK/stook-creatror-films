@@ -788,6 +788,58 @@ Queda `onePanelAtATime`, que sí decide algo.
 Entrega: importar, cortar, color, títulos, exportar 1080p H.264.
 Fuera: Directo, matting, segundo monitor.
 
+#### El editor arranca sin proceso principal (21 dic 2026)
+
+Lo que sigue no es un plan: está compilado, corriendo y probado en esta rama.
+
+`npm run build:android` compila el pintor para un WebView — la configuración de
+escritorio menos Electron, menos el preload, menos
+`vite-plugin-electron-renderer`, de modo que un `import` de Node **falle aquí
+al compilar** en vez de en el teléfono. Son **2,5 MB de JS, 725 kB comprimido**.
+En el sitio de `window.filmora` va un puente (`src/android/`) que fabrica los
+mismos 166 canales con un Proxy.
+
+El Proxy no es pereza, es el instrumento. `FilmoraApi` tiene 168 miembros, y
+escribirlos a mano sería escribir 168 veces la misma suposición sobre cuáles
+hacen falta. Así **el editor dice él mismo** a cuáles llama, en qué orden y
+cuántas veces. Y lo que dice es esto:
+
+| | Miembros que pide | Rechazados |
+|---|---:|---:|
+| Pantalla de inicio, primera versión | 10 | 3 |
+| Pantalla de inicio **y editor entero**, hoy | **1** | **0** |
+
+El único que queda es `setAppearance`. Abrir un proyecto en blanco y tener
+delante el visor, el transporte y la línea de tiempo con sus pistas **no cuesta
+ni un canal más** que la pantalla de inicio.
+
+**La diferencia entre las dos filas fue arreglar una pregunta mal hecha.**
+`hasNativeBridge()` comprobaba que `window.filmora` existiera, que no es lo
+mismo que «hay un proceso principal detrás». Con el puente puesto contestaba
+que sí, y los **28** sitios que la consultan tomaban el camino nativo, que allí
+no existe. Ahora contesta el propio puente — el preload dice `native: true`, el
+de Android `false` — y el pintor usa los caminos de navegador que ya tenía. En
+el escritorio no cambia nada: ninguna prueba fabrica un `window.filmora` falso,
+así que todas siguen donde estaban.
+
+**Y lo que de verdad decide si la Fase 1 es posible: importa vídeo.** Sin
+diálogo del sistema, sin ffmpeg, sin proceso principal — el selector de
+archivos del navegador, que en Android es el del sistema. Un `testsrc2` de
+640×360 y 3 s entra, el WebView lo decodifica y lo mide solo (**3,0 s de 3**),
+y de ahí llega a la línea de tiempo por donde llegaría un dedo, el «+» de la
+ficha: **Video 1, 1 corte de 90 fotogramas**.
+
+Eso toca el reparto de más abajo. De los 29 canales de la tubería de medios,
+los de **importar** resultan no necesitar código nativo en absoluto, y de los 28
+del almacenamiento, los de **elegir archivo** tampoco: el navegador los trae
+puestos. Queda por medir lo mismo con **guardar** y **exportar**, que es donde
+el navegador no tiene a dónde escribir — y ahí sí hará falta el SAF.
+
+`tests/ui/android-arranque.mjs` lo mantiene honrado: sirve el empaquetado por
+HTTP, lo abre en una ventana **sin preload** y comprueba las quince cosas, el
+vídeo incluido. Usa Electron sólo como navegador, porque es el Chromium que hay
+instalado; nada del proceso principal del editor se arranca. **15/15.**
+
 #### Los 166 canales, contados y repartidos (21 dic 2026)
 
 Hasta ahora este documento decía «**166 canales**, cada uno hay que

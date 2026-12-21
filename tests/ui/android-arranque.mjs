@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
@@ -26,15 +28,20 @@ import { _electron as electron } from 'playwright';
  *      almacenamiento: lo que la Fase 1 tiene que resolver;
  *   4. que abrir un proyecto en blanco lleva al editor entero - visor y línea
  *      de tiempo - sin pedir un canal más que la pantalla de inicio;
- *   5. que la forma se respeta - los avisos de ida no devuelven promesa - y que
+ *   5. que se puede **importar un vídeo** sin una línea de código nativo: el
+ *      selector del navegador, que en Android es el del propio sistema;
+ *   6. que la forma se respeta - los avisos de ida no devuelven promesa - y que
  *      por tanto no hay ni un error en la página.
  *
  * Necesita el empaquetado de Android:
  *   npx vite build --config vite.config.android.ts
  */
 
+const require = createRequire(import.meta.url);
+const ffmpeg = require('ffmpeg-static');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist-android');
+const work = join(root, '.ui-tmp', 'android-arranque');
 
 const checks = [];
 const check = (name, passed, detail = '') => {
@@ -60,6 +67,9 @@ async function main() {
     process.exit(1);
   }
 
+  // La ventana es de 1280x800 porque eso es lo que la Fase 1 entrega: una
+  // tableta de 10" apaisada. El teléfono es la Fase 2, y allí los paneles van
+  // plegados - la biblioteca ni siquiera está montada, que es otra prueba.
   const server = createServer((peticion, respuesta) => {
     const ruta = join(dist, decodeURIComponent(new URL(peticion.url, 'http://x').pathname));
     if (!ruta.startsWith(dist) || !existsSync(ruta)) {
@@ -83,7 +93,7 @@ async function main() {
     `const { app, BrowserWindow } = require('electron');
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 app.whenReady().then(() => {
-  const win = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { sandbox: true } });
+  const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: { sandbox: true } });
   win.loadURL('http://127.0.0.1:${puerto}/index.html');
 });
 `,
@@ -159,6 +169,61 @@ app.whenReady().then(() => {
       'y abrirlo no necesita ni un canal más que la pantalla de inicio',
       nuevos.length === 0,
       nuevos.length ? nuevos.map((m) => m.nombre).join(', ') : `siguen siendo ${despues.miembros.length} miembros`,
+    );
+
+    // Y lo que de verdad decide si la Fase 1 es posible: meter un vídeo.
+    // Ni diálogo del sistema ni ffmpeg ni proceso principal - el selector de
+    // archivos del navegador, que en Android abre el del sistema, y el vídeo
+    // decodificado por el propio WebView.
+    mkdirSync(work, { recursive: true });
+    const video = join(work, 'prueba.mp4');
+    if (!existsSync(video)) {
+      execFileSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30', '-t', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', video]);
+    }
+
+    // La biblioteca arranca plegada, y el selector vive dentro de ella: hasta
+    // que no se abre, no está ni en el documento.
+    await window.locator('[data-testid="toggle-media"]').click({ timeout: 30_000 });
+    const entrada = window.locator('input[type="file"]').first();
+    await entrada.waitFor({ state: 'attached', timeout: 30_000 });
+    await entrada.setInputFiles(video);
+    await window.waitForFunction(() => (window.__scfStore?.getState().assets.length ?? 0) > 0, null, { timeout: 60_000 });
+    const medio = await window.evaluate(() => {
+      const a = window.__scfStore.getState().assets[0];
+      return { nombre: a.name, kind: a.kind, segundos: Math.round(a.durationSeconds * 10) / 10, ancho: a.width, alto: a.height };
+    });
+    check(
+      'importa un vídeo sin una línea de código nativo',
+      medio.kind === 'video' && medio.ancho === 640 && medio.alto === 360,
+      `${medio.nombre}: ${medio.ancho}x${medio.alto}, ${medio.segundos} s`,
+    );
+    check('y lo mide bien: el WebView lo decodifica solo', Math.abs(medio.segundos - 3) <= 0.2, `${medio.segundos} s de 3`);
+
+    // Y de ahí a la línea de tiempo, que es la otra mitad de «importar y
+    // cortar»: se usa el mismo camino que un dedo, el «+» de la ficha, porque
+    // arrastrar no existe en una pantalla táctil.
+    await window.locator('[data-testid="asset-add"]').first().click({ timeout: 30_000 });
+    // project.clips es un mapa de id -> corte, no una lista ni un objeto por
+    // pista: contar su length da undefined y hace creer que no se añadió nada.
+    await window.waitForFunction(
+      () => Object.keys(window.__scfStore?.getState().project.clips ?? {}).length > 0,
+      null,
+      { timeout: 30_000 },
+    );
+    const enLinea = await window.evaluate(() => {
+      const proyecto = window.__scfStore.getState().project;
+      const cortes = Object.values(proyecto.clips);
+      const pista = proyecto.tracks.find((p) => p.id === cortes[0].trackId);
+      return {
+        cuantos: cortes.length,
+        pista: pista?.name ?? cortes[0].trackId,
+        fotogramas: cortes[0].durationFrames ?? cortes[0].outFrame - cortes[0].inFrame,
+      };
+    });
+    check(
+      'y el vídeo llega a la línea de tiempo por donde llegaría un dedo',
+      enLinea.cuantos === 1 && enLinea.fotogramas > 0,
+      `${enLinea.pista}: ${enLinea.cuantos} corte de ${enLinea.fotogramas} fotogramas`,
     );
 
     // Esto va al final a propósito: llama al puente él mismo, y si fuera
