@@ -1,0 +1,226 @@
+# El APK del editor entero.
+#
+# La sonda de la Fase 0 era una página que medía el aparato. Esto es el editor:
+# el mismo pintor del escritorio, compilado para un WebView por
+# vite.config.android.ts, con el puente de src/android en lugar del preload de
+# Electron. No hay proceso principal, así que lo que necesite uno no está.
+#
+# Lo que SÍ se puede hacer, medido en tests/ui/android-arranque.mjs: abrir el
+# editor, crear un proyecto, importar vídeo por el selector del sistema y
+# ponerlo en la línea de tiempo. Lo que todavía NO: guardar y exportar, que es
+# donde hace falta el almacenamiento de Android.
+#
+# Se compila en la nube por lo mismo que la sonda: el Java de este Windows no
+# consigue abrir la tubería que necesita el demonio de Gradle. Está explicado
+# en android-probe.yml, que es de donde sale toda esta receta.
+#
+# El APK es de DEPURACIÓN y va firmado con la clave de depuración de Android.
+name: Editor Android (APK)
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publicar_en:
+        description: La etiqueta en la que publicar el APK. Vacío, no se publica.
+        type: string
+        required: false
+        default: ''
+  push:
+    branches: [qa/android-port]
+    paths:
+      - 'tools/android-editor/**'
+      - 'vite.config.android.ts'
+      - 'src/android/**'
+      - '.github/workflows/android-editor.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # El pintor, primero: el APK no es más que esto metido en un WebView.
+      # Se compila desde la raíz y no desde beforeBuildCommand para que el
+      # directorio de trabajo de Vite sea el del proyecto y no el de Tauri.
+      - name: Compilar el pintor para Android
+        run: |
+          npm ci
+          npm run build:android
+          echo "== lo que va dentro del APK"
+          du -sh dist-android
+          ls dist-android
+
+      - name: NDK 27.2
+        run: |
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/android-editor/src-tauri
+
+      - name: Instalar el CLI de Tauri
+        working-directory: tools/android-editor
+        run: npm ci
+
+      - name: Generar el proyecto Android
+        working-directory: tools/android-editor
+        run: npx tauri android init
+
+      # Igual que en la sonda: la plantilla pide una plataforma que puede no
+      # estar publicada todavía, así que se prueba hacia abajo hasta que una
+      # entre. Probar es lo único que no miente.
+      - name: La plataforma que pide el proyecto, o la más nueva que exista
+        working-directory: tools/android-editor
+        run: |
+          app=src-tauri/gen/android/app/build.gradle.kts
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          want=$(grep -oE 'compileSdk *= *[0-9]+' "$app" | grep -oE '[0-9]+' | head -1)
+          [ -n "$want" ] || { echo "::error::no se pudo leer compileSdk de $app"; exit 1; }
+          echo "la plantilla pide compileSdk $want"
+
+          use=""
+          for n in $(seq "$want" -1 $((want - 4))); do
+            echo "== probando platforms;android-$n"
+            if echo "y" | "$sdkm" --install "platforms;android-$n" > "/tmp/sdk-$n.log" 2>&1; then
+              use=$n
+              echo "instalada platforms;android-$n"
+              break
+            fi
+            echo "-- no se pudo; últimas líneas:"
+            tail -n 5 "/tmp/sdk-$n.log" || true
+          done
+
+          if [ -z "$use" ]; then
+            echo "::error::ninguna plataforma entre $want y $((want - 4)) se pudo instalar"
+            exit 1
+          fi
+
+          if [ "$use" != "$want" ]; then
+            echo "::warning::platforms;android-$want no se pudo instalar; se compila contra la $use"
+            sed -i "s/compileSdk = $want/compileSdk = $use/" "$app"
+          fi
+
+          for v in "$want.0.0" "$use.1.0" "$use.0.0"; do
+            if echo "y" | "$sdkm" --install "build-tools;$v" >/dev/null 2>&1; then
+              echo "build-tools;$v instaladas"
+              break
+            fi
+          done
+          echo "compilando contra android-$use"
+
+      - name: Construir el APK
+        working-directory: tools/android-editor
+        run: |
+          set -o pipefail
+          if ! npx tauri android build --apk --target aarch64 --debug 2>&1 | tee /tmp/apk-build.log; then
+            echo "::group::Las últimas 150 líneas"
+            tail -n 150 /tmp/apk-build.log
+            echo "::endgroup::"
+            grep -nE "(^|[^a-z])(error|Error|ERROR|FAILURE|Caused by|Could not|Unsupported)|What went wrong" /tmp/apk-build.log \
+              | grep -vE "Compiling|Downloaded|Checking|warning: unused" \
+              | tail -n 20 \
+              | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          fi
+
+      - name: Qué APK instalar
+        run: |
+          {
+            echo "## El APK del editor"
+            echo
+            echo "Es de **depuración**, firmado con la clave de depuración de Android,"
+            echo "y va compilado para **arm64**. En un emulador x86 no arranca."
+            echo
+            echo "| Archivo | Tamaño |"
+            echo "|---|---:|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          find tools/android-editor/src-tauri/gen/android -name '*.apk' -printf '%f\t%s\n' \
+            | sort \
+            | while IFS=$'\t' read -r name size; do
+                mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
+                echo "| \`$name\` | ${mb} MB |" >> "$GITHUB_STEP_SUMMARY"
+                echo "::notice::${name} — ${mb} MB"
+              done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-scf-apk
+          path: tools/android-editor/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+      - name: Publicar el APK
+        if: inputs.publicar_en != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.publicar_en }}
+        run: |
+          set -eu
+          apk=$(find tools/android-editor/src-tauri/gen/android -name '*.apk' | head -1)
+          [ -n "$apk" ] || { echo "::error::no hay APK que publicar"; exit 1; }
+          cp "$apk" "/tmp/editor-scf-arm64-depuracion.apk"
+          size=$(stat -c %s "/tmp/editor-scf-arm64-depuracion.apk")
+          mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
+
+          cat > /tmp/notas.md <<NOTAS
+          **El editor entero dentro de un WebView**, por primera vez. Es el mismo
+          pintor del escritorio compilado para Android, con un puente en el sitio
+          donde Electron pone su preload. Debajo no hay proceso principal.
+
+          ### Lo que funciona, medido antes de publicarlo
+
+          - Abre, y abre el editor completo: visor, transporte y línea de tiempo.
+          - **Importa vídeo** por el selector de archivos del sistema, lo
+            decodifica y lo mide el propio WebView.
+          - El vídeo llega a la línea de tiempo por el «+» de la ficha, que es
+            por donde llega un dedo: arrastrar no existe en una pantalla táctil.
+          - Las barras de estado y navegación de Android ya no tapan nada.
+
+          ### Lo que NO funciona todavía, y no es un fallo
+
+          - **Guardar y exportar.** Un navegador no tiene dónde escribir, y eso
+            necesita el almacenamiento de Android (SAF), que es el trabajo que
+            viene ahora.
+          - Subtítulos, voces, matting, Directo, YouTube, proxies, grabar la
+            pantalla: apagados a propósito en esta fase.
+
+          | | |
+          |---|---|
+          | Archivo | \`editor-scf-arm64-depuracion.apk\` |
+          | Tamaño | ${mb} MB |
+          | Arquitectura | **arm64** — cualquier móvil o tableta de hoy. En un emulador x86 no arranca. |
+          | Firma | **clave de depuración de Android**, no una de publicación |
+
+          Para instalarlo hay que dejar que el navegador o el gestor de archivos
+          instale aplicaciones de origen desconocido, porque no viene de la tienda.
+          NOTAS
+
+          gh release create "$TAG" \
+            "/tmp/editor-scf-arm64-depuracion.apk#APK para arm64 (depuración)" \
+            --title "Editor en Android — $TAG" \
+            --notes-file /tmp/notas.md \
+            --prerelease \
+            --verify-tag
+
+          echo "::notice::publicado en $TAG — ${mb} MB"
+          {
+            echo
+            echo "Publicado como prelanzamiento en la etiqueta \`$TAG\` (${mb} MB)."
+          } >> "$GITHUB_STEP_SUMMARY"

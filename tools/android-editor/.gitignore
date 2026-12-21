@@ -1,0 +1,4 @@
+# El proyecto Gradle lo regenera `tauri android init` a partir de la
+# configuración: no se versiona, igual que node_modules o target.
+src-tauri/gen/
+node_modules/

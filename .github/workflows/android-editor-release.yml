@@ -1,0 +1,18 @@
+# Empujar una etiqueta editor-v* publica el APK del editor.
+#
+# Separado del flujo que lo construye para que la publicación sea EXACTAMENTE
+# el mismo APK que sale de una compilación normal de la rama: un solo sitio
+# donde se compila, dos maneras de llegar a él.
+name: Publicar el APK del editor
+
+on:
+  push:
+    tags: ['editor-v*']
+
+jobs:
+  publicar:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-editor.yml
+    with:
+      publicar_en: ${{ github.ref_name }}

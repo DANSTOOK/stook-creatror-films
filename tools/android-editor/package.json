@@ -1,0 +1,13 @@
+{
+  "name": "android-editor",
+  "version": "1.0.0",
+  "description": "El editor entero dentro de un WebView de Android, y su APK.",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
