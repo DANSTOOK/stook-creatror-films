@@ -1,9 +1,11 @@
 # Llevar el editor a Android: estudio de viabilidad y plan de QA
 
-**Rama:** `qa/android-port` · **Fecha:** 20 de diciembre de 2026 · **Estado:** estudio, no implementación
+**Rama:** `qa/android-port` · **Fecha:** 20 de diciembre de 2026 · **Estado:** estudio + las dos piezas de interfaz que no dependen de un aparato
 
-Este documento no cambia el aplicativo. Mide lo que hay, dice qué sobrevive a un
-teléfono o una tableta y qué no, y propone un camino con su plan de pruebas. Todo
+Mide lo que hay, dice qué sobrevive a un teléfono o una tableta y qué no, y propone
+un camino con su plan de pruebas. Lo único que ya está construido es lo que no
+depende de tener el aparato delante: las tres clases de tamaño y el suelo táctil de
+48 dp (§4). El puerto en sí no se ha empezado, a propósito. Todo
 lo que afirma sobre Android está tomado de páginas oficiales, citadas al final;
 donde la fuente oficial no responde, lo digo en vez de rellenarlo.
 
@@ -44,10 +46,12 @@ capa nativa con la interfaz intacta.
 ### Lo que está en contra
 
 - **Electron no corre en Android.** No existe, no está planeado, no hay atajo.
-- **Diseño fijo de escritorio:** ventana mínima **1024×640**, cuatro paneles
+- **Diseño pensado para escritorio:** ventana mínima **1024×640**, cuatro paneles
   redimensionables a la vez, 260 px de medios + 300 px de inspector + 300 px de
-  línea de tiempo. En toda la interfaz hay **6 usos** de breakpoints responsive
-  (`sm:`, `md:`, `lg:`). Es decir: prácticamente ninguno.
+  línea de tiempo. `layoutSizes.ts` sí adapta — estrecha los paneles por debajo de
+  1440 px, los pliega bajo 1280 y acorta la línea de tiempo en una ventana de menos
+  de 900 px de alto — pero **esos cortes se detienen en el mínimo de 1024**, porque
+  debajo nunca hubo nada que mostrar. Una tableta o un teléfono van por debajo.
 - **ffmpeg como proceso hijo** en 32 archivos del proceso principal.
 
 ---
@@ -241,14 +245,35 @@ barato con diferencia.
 Un teléfono, en cambio, es rediseño de verdad: 360 dp de ancho contra 860 dp de
 paneles fijos.
 
-### Trabajo concreto de interfaz
+### Hecho ya en esta rama
 
-1. Un `useWindowSize()` con los tres cortes oficiales, y `layoutSizes.ts`
-   devolviendo un diseño por clase en vez de uno fijo.
-2. Auditoría de objetivos táctiles a 48 dp: los tiradores de los clips, las asas
-   de recorte, los puntos de fotograma clave y las manijas de los bordes de panel
-   son hoy de pocos píxeles. Se agrandan **las zonas táctiles sin agrandar el
-   dibujo**, que es lo que la guía permite expresamente.
+Dos piezas que no dependen de ningún aparato y que ya están escritas, probadas y
+en esta misma rama:
+
+1. **Las tres clases oficiales, en `layoutSizes.ts`.** `windowSizeClass(ancho)` con
+   los cortes publicados (600 / 840) y `panelPlan(ancho)`, que dice qué paneles caben
+   a la vez: los cuatro de hoy en *expanded*, los laterales sobre la imagen en
+   *medium*, uno a la vez en *compact*. Una ventana sin medir cuenta como *expanded*,
+   así que **en escritorio no cambia absolutamente nada**.
+2. **El suelo de 48 dp, en `pointerTargets.ts`.** La zona de agarre crece solo para un
+   puntero grueso (`(pointer: coarse)`, consultado en el momento del gesto, porque un
+   portátil táctil cambia de uno a otro): media diana táctil (24 px) en vez de los 6 px
+   dibujados — **pero nunca más de un tercio del clip**, para que el centro de un clip
+   corto siga siendo agarrable. Un ratón conserva exactamente la precisión que tenía.
+   Aplicado a los bordes de clip, los bordes de transición y las banderas del regla.
+
+Probado: **11 unitarias** nuevas y, en el aparato emulado, `tests/ui/touch.mjs`
+**11/11** — su paso 7 comprueba que **20 px por dentro del final de un clip, un dedo
+lo recorta en vez de moverlo** (300 → 230 fotogramas, el inicio intacto), donde un
+ratón a esa distancia seguiría agarrando el cuerpo. Las baterías de ratón siguen
+pasando (`transitions-f4` 35/35).
+
+### Trabajo de interfaz que queda
+
+1. Conectar `panelPlan` al `App.tsx`: los cajones de *medium* y el selector de un
+   panel de *compact* todavía no existen como interfaz, solo como decisión.
+2. El resto de la auditoría de 48 dp: los puntos de fotograma clave en las curvas,
+   las manijas de los bordes de panel y los controles pequeños del inspector.
 3. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
    Android: pasa a ser un menú en la página. La paleta de comandos ya se alimenta
    del mismo modelo de menú, así que esa parte se conserva.

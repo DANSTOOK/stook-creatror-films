@@ -88,6 +88,56 @@ export function responsiveLayout(layout: PanelLayout, windowWidth: number, windo
 /** A window too narrow for both side panels and a usable viewer. */
 export const isCompactWindow = (windowWidth: number): boolean => windowWidth > 0 && windowWidth < COMPACT_WINDOW_PX;
 
+/**
+ * How much of an editor a window can hold, by Android's own cuts.
+ *
+ * The thresholds above (1440, 1280) were drawn for desktop windows and stop at
+ * this window's 1024 px minimum, because below that there was never anything
+ * to show. A tablet or a phone goes under it, so the three classes Android
+ * publishes are used from here on, unchanged, rather than a second set of
+ * numbers invented for this app:
+ *
+ *   compact   width < 600dp     a phone upright
+ *   medium    600dp - 839dp     a small tablet, or a phone on its side
+ *   expanded  840dp and up      a ten-inch tablet, and every desktop window
+ *
+ * A dp is a CSS pixel at the default density, which is what the page measures,
+ * so the numbers carry over as they are. Everything this editor is written for
+ * today lands in `expanded` - its 1024 px minimum is well inside it - so
+ * nothing on a desktop changes; the other two classes are what a port has to
+ * answer for.
+ */
+export type WindowSizeClass = 'compact' | 'medium' | 'expanded';
+
+export const MEDIUM_WINDOW_PX = 600;
+export const EXPANDED_WINDOW_PX = 840;
+
+export function windowSizeClass(windowWidth: number): WindowSizeClass {
+  if (!(windowWidth > 0) || windowWidth >= EXPANDED_WINDOW_PX) return 'expanded';
+  return windowWidth >= MEDIUM_WINDOW_PX ? 'medium' : 'compact';
+}
+
+/**
+ * Which panels a window of this class shows at once.
+ *
+ * Expanded is the editor as it stands: the side panels fold on their own below
+ * COMPACT_WINDOW_PX and the title bar brings them back. Medium keeps the two
+ * panels an edit cannot be made without - the picture and the timeline - and
+ * puts the rest behind a drawer. Compact can hold one at a time, so the
+ * picture stays and the rest becomes a chooser.
+ */
+export interface PanelPlan {
+  /** The side panels may be opened over the picture rather than beside it. */
+  sidePanelsOverlay: boolean;
+  /** Only one of media / timeline / inspector at a time, the picture above it. */
+  onePanelAtATime: boolean;
+}
+
+export function panelPlan(windowWidth: number): PanelPlan {
+  const size = windowSizeClass(windowWidth);
+  return { sidePanelsOverlay: size !== 'expanded', onePanelAtATime: size === 'compact' };
+}
+
 /** Keyboard step for a focused border; Shift moves four times as far. */
 export const LAYOUT_STEP_PX = 16;
 

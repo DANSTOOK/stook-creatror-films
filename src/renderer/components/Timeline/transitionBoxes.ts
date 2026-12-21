@@ -1,5 +1,6 @@
 import type { ProjectState, Track, Transition } from '@shared/types';
 import { transitionWindow, transitionsOf } from '@renderer/timing/transitions';
+import { edgeGrabPx } from '@renderer/layout/pointerTargets';
 import { frameToPixel } from './snapping';
 
 /**
@@ -68,12 +69,13 @@ export function transitionBoxes(
 }
 
 /** The transition under the pointer, and which edge of it if on one. */
-export function transitionAt(boxes: readonly TransitionBox[], x: number, y: number): { box: TransitionBox; edge: 'start' | 'end' | null } | null {
+export function transitionAt(boxes: readonly TransitionBox[], x: number, y: number, coarse = false): { box: TransitionBox; edge: 'start' | 'end' | null } | null {
   for (const box of boxes) {
     if (y < box.top || y > box.bottom) continue;
-    if (x < box.left - EDGE_GRAB_PX || x > box.right + EDGE_GRAB_PX) continue;
-    if (Math.abs(x - box.left) <= EDGE_GRAB_PX) return { box, edge: 'start' };
-    if (Math.abs(x - box.right) <= EDGE_GRAB_PX) return { box, edge: 'end' };
+    const grab = edgeGrabPx(EDGE_GRAB_PX, coarse, box.right - box.left);
+    if (x < box.left - grab || x > box.right + grab) continue;
+    if (Math.abs(x - box.left) <= grab) return { box, edge: 'start' };
+    if (Math.abs(x - box.right) <= grab) return { box, edge: 'end' };
     return { box, edge: null };
   }
   return null;

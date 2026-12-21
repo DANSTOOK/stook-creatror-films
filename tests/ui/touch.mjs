@@ -207,6 +207,33 @@ async function main() {
       viewer.touchAction === 'none' && titleNow !== null && (Math.abs(titleNow.x - viewer.position.x) > 10 || Math.abs(titleNow.y - viewer.position.y) > 10),
       `de (${Math.round(viewer.position.x)}, ${Math.round(viewer.position.y)}) a ${titleNow ? `(${Math.round(titleNow.x)}, ${Math.round(titleNow.y)})` : 'ninguna'}; touch-action ${viewer.touchAction}`);
 
+    /* 7. The 48dp floor: a trim handle a finger can actually find ------------------------------- */
+    console.log('7. grabbing a clip edge with a finger');
+    // The handle is drawn 6px wide. A mouse 20px inside the end would be
+    // grabbing the clip's body (a move); a finger there must get the edge.
+    const coarse = await window.evaluate(() => window.matchMedia('(pointer: coarse)').matches);
+    const edge = await window.evaluate((id) => {
+      const state = window.__scfStore.getState();
+      const clip = state.project.clips[id];
+      const row = window.__scfTimelineRow(clip.trackId);
+      const canvas = document.querySelector('[data-testid="timeline-canvas"]').getBoundingClientRect();
+      const endX = canvas.x + (clip.startFrame + clip.durationFrames) * state.ui.pixelsPerFrame - state.ui.scrollLeftPx;
+      return { x: endX - 20, y: canvas.top + row.top + row.height / 2, start: clip.startFrame, length: clip.durationFrames };
+    }, clipId);
+    await window.evaluate((id) => window.__scfStore.getState().selectClips([id]), clipId);
+    await sleep(200);
+    await drag({ x: edge.x, y: edge.y }, { x: edge.x - 120, y: edge.y });
+    const trimmed = await store((id) => {
+      const clip = window.__scfStore.getState().project.clips[id];
+      return clip ? { start: clip.startFrame, length: clip.durationFrames } : null;
+    }, clipId);
+    // A trim leaves the start alone and shortens the clip; a move would have
+    // slid the start instead and kept the length.
+    const didTrim = trimmed && trimmed.start === edge.start && trimmed.length < edge.length;
+    check('20px inside the end, a finger trims the clip instead of moving it',
+      coarse && Boolean(didTrim),
+      `pointer:coarse ${coarse}; ${edge.start}+${edge.length} -> ${trimmed ? `${trimmed.start}+${trimmed.length}` : 'se fue'}`);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

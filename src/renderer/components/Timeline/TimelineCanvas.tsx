@@ -1,5 +1,6 @@
 ﻿import { resolvedTheme, useThemeStore } from '@renderer/theme/theme';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { pointGrabPx } from '@renderer/layout/pointerTargets';
 import type { Clip, Marker, ProjectState, Track } from '@shared/types';
 import { framesToShortLabel } from '@shared/utils/timecode';
 import type { WaveformPeaks } from '@renderer/audio/WaveformExtractor';
@@ -1326,11 +1327,15 @@ export function markerAtPixel(
   project: ProjectState,
   ui: EditorUiState,
   x: number,
+  coarse = false,
 ): Marker | undefined {
   let found: Marker | undefined;
+  // A flag is a point: a finger gets half a touch target around it, and
+  // there is no middle to keep clear, so nothing caps it.
+  const hit = pointGrabPx(MARKER_HIT_PX, coarse);
   for (const marker of project.markers) {
     const markerX = frameToPixel(marker.frame, ui.pixelsPerFrame, ui.scrollLeftPx);
-    if (Math.abs(x - markerX) <= MARKER_HIT_PX) found = marker;
+    if (Math.abs(x - markerX) <= hit) found = marker;
   }
   return found;
 }

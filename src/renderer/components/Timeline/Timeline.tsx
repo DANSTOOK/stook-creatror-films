@@ -124,6 +124,7 @@ import { useBeatDialog } from '@renderer/components/Beats/BeatDialog';
 import { addAdjustmentLayer } from '@renderer/edit/adjustment';
 import { withActivity } from '@renderer/activity/activity';
 import { assetLengthFrames } from '@renderer/media/assetLength';
+import { coarsePointer, edgeGrabPx } from '@renderer/layout/pointerTargets';
 import { setBackgroundRemoval } from '@renderer/matting/mattes';
 import TimelineCanvas, {
   type ClipHover,
@@ -563,8 +564,11 @@ export function Timeline(): JSX.Element {
         const startX = clip.startFrame * ui.pixelsPerFrame - ui.scrollLeftPx;
         const endX = clipEndFrame(clip) * ui.pixelsPerFrame - ui.scrollLeftPx;
 
-        if (Math.abs(x - startX) <= TRIM_HANDLE_PX) return { clip, edge: 'start' };
-        if (Math.abs(x - endX) <= TRIM_HANDLE_PX) return { clip, edge: 'end' };
+        // A finger gets half a touch target, a mouse the drawn handle; neither
+        // takes more than a third of the clip, so its middle stays grabbable.
+        const grab = edgeGrabPx(TRIM_HANDLE_PX, coarsePointer(), Math.abs(endX - startX));
+        if (Math.abs(x - startX) <= grab) return { clip, edge: 'start' };
+        if (Math.abs(x - endX) <= grab) return { clip, edge: 'end' };
         return { clip, edge: null };
       }
       return null;
@@ -1132,7 +1136,7 @@ export function Timeline(): JSX.Element {
 
       // A transition: its kind, and deleting it.
       const onTransition = y >= RULER_HEIGHT
-        ? transitionAt(transitionBoxes(project, tracks, ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }), x, y)
+        ? transitionAt(transitionBoxes(project, tracks, ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }), x, y, coarsePointer())
         : null;
       if (onTransition) {
         store.getState().selectTransition(onTransition.box.transition.id);
@@ -1145,7 +1149,7 @@ export function Timeline(): JSX.Element {
           event,
           rulerMenuItems(
             pixelToFrame(x, ui.pixelsPerFrame, ui.scrollLeftPx),
-            markerAtPixel(project, ui, x),
+            markerAtPixel(project, ui, x, coarsePointer()),
           ),
         );
         return;
@@ -1201,6 +1205,7 @@ export function Timeline(): JSX.Element {
         transitionBoxes(store.getState().project, tracks, ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }),
         event.clientX - bounds.left,
         canvasY(event.clientY, bounds.top),
+        coarsePointer(),
       );
       if (!on) return;
       store.getState().selectTransition(on.box.transition.id);
@@ -1251,7 +1256,7 @@ export function Timeline(): JSX.Element {
         const onSomething =
           y < RULER_HEIGHT ||
           clipAtPoint(x, y) !== null ||
-          transitionAt(transitionBoxes(state.project, tracks, state.ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }), x, y) !== null;
+          transitionAt(transitionBoxes(state.project, tracks, state.ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }), x, y, coarsePointer()) !== null;
         if (!onSomething) {
           dragRef.current = {
             kind: 'pan',
@@ -1298,7 +1303,7 @@ export function Timeline(): JSX.Element {
           return;
         }
 
-        const marker = markerAtPixel(state.project, state.ui, x);
+        const marker = markerAtPixel(state.project, state.ui, x, coarsePointer());
         if (marker) {
           // The marker is what is picked now: Delete removes it, not the clips.
           state.setUi({ selectedMarkerId: marker.id, selectedClipIds: [], selectedTransitionId: null });
@@ -1325,6 +1330,7 @@ export function Timeline(): JSX.Element {
           transitionBoxes(state.project, tracks, ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }),
           x,
           y,
+          coarsePointer(),
         );
         if (onTransition) {
           const { transition } = onTransition.box;
@@ -1500,7 +1506,7 @@ export function Timeline(): JSX.Element {
         const current = store.getState();
         setOverScissors(y < RULER_HEIGHT && hitsPlayheadScissors(current.project, current.ui, x, y));
         const onTransition = y >= RULER_HEIGHT
-          ? transitionAt(transitionBoxes(current.project, tracks, current.ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }), x, y)
+          ? transitionAt(transitionBoxes(current.project, tracks, current.ui, { rowTop: trackRowTop, rowHeight: trackRowHeight }), x, y, coarsePointer())
           : null;
         setOverTransitionEdge(Boolean(onTransition?.edge));
         return;
