@@ -14,6 +14,16 @@ name: Sonda Android (APK)
 
 on:
   workflow_dispatch:
+  # Llamada desde android-probe-release.yml cuando se empuja una etiqueta
+  # sonda-v*: el mismo APK, y además publicado. Así no hay dos compilaciones
+  # distintas que puedan separarse con el tiempo.
+  workflow_call:
+    inputs:
+      publicar_en:
+        description: La etiqueta en la que publicar el APK. Vacío, no se publica.
+        type: string
+        required: false
+        default: ''
   push:
     branches: [qa/android-port]
     paths:
@@ -23,6 +33,9 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # Solo para el paso de publicar; el resto no escribe nada en el repositorio.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -173,3 +186,57 @@ jobs:
           name: sonda-scf-apk
           path: tools/android-probe/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      # Un artefacto de ejecución solo lo descarga quien tenga sesión en GitHub
+      # y caduca a los 90 días. Una publicación se descarga desde el propio
+      # teléfono, con un enlace y sin sesión, que es lo que hace falta para
+      # medir. Va marcada como prelanzamiento a propósito: está firmada con la
+      # clave de depuración y no es una versión del editor.
+      - name: Publicar el APK
+        if: inputs.publicar_en != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.publicar_en }}
+        run: |
+          set -eu
+          apk=$(find tools/android-probe/src-tauri/gen/android -name '*.apk' | head -1)
+          [ -n "$apk" ] || { echo "::error::no hay APK que publicar"; exit 1; }
+          # Un nombre que se entienda en la carpeta de descargas del teléfono.
+          cp "$apk" "/tmp/sonda-scf-arm64-depuracion.apk"
+          size=$(stat -c %s "/tmp/sonda-scf-arm64-depuracion.apk")
+          mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
+
+          cat > /tmp/notas.md <<NOTAS
+          **Esto no es el editor.** Es la sonda de la Fase 0: una sola página que
+          mide el aparato en el que se abre y enseña los números, para saber qué
+          se puede prometer de un puerto a Android antes de escribirlo.
+
+          Mide la pantalla y su clase de tamaño, el puntero, la memoria que el
+          navegador declara, qué códecs acepta WebCodecs, si hay WebGL2 y WebGPU,
+          y cuánto tarda el aparato en un trabajo de dibujo repetido.
+
+          | | |
+          |---|---|
+          | Archivo | \`sonda-scf-arm64-depuracion.apk\` |
+          | Tamaño | ${mb} MB |
+          | Arquitectura | **arm64** — cualquier móvil o tableta de hoy. En un emulador x86 no arranca. |
+          | Firma | **clave de depuración de Android**, no una de publicación |
+          | Permisos | ninguno; la página no sale a la red (sin \`fetch\`, sin \`XMLHttpRequest\`, sin \`sendBeacon\`) |
+
+          Para instalarlo hay que dejar que el navegador o el gestor de archivos
+          instale aplicaciones de origen desconocido, porque no viene de la
+          tienda. Los números que salgan son los que van al plan de QA.
+          NOTAS
+
+          gh release create "$TAG" \
+            "/tmp/sonda-scf-arm64-depuracion.apk#APK para arm64 (depuración)" \
+            --title "Sonda de Fase 0 — $TAG" \
+            --notes-file /tmp/notas.md \
+            --prerelease \
+            --verify-tag
+
+          echo "::notice::publicado en $TAG — ${mb} MB"
+          {
+            echo
+            echo "Publicado como prelanzamiento en la etiqueta \`$TAG\` (${mb} MB)."
+          } >> "$GITHUB_STEP_SUMMARY"

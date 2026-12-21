@@ -1,0 +1,26 @@
+# Publicar el APK de la sonda.
+#
+# Empujar una etiqueta `sonda-v*` construye el APK y lo publica en una
+# publicación del repositorio, marcada como prelanzamiento. No hay una segunda
+# receta de compilación: esto llama a la misma que usa la rama (android-probe.yml),
+# para que lo publicado sea exactamente lo que se probó.
+#
+#   git tag sonda-v1 && git push origin sonda-v1
+#
+# Por qué una publicación y no el artefacto de la ejecución: el artefacto solo
+# lo descarga quien tenga sesión en GitHub y caduca a los 90 días; una
+# publicación se abre desde el propio teléfono con un enlace. Para medir un
+# aparato hace falta lo segundo.
+name: Sonda Android (publicar)
+
+on:
+  push:
+    tags: ['sonda-v*']
+
+jobs:
+  publicar:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-probe.yml
+    with:
+      publicar_en: ${{ github.ref_name }}
