@@ -1,0 +1,6 @@
+# El proyecto Gradle lo regenera `tauri android init` a partir de la
+# configuración: no se versiona, igual que node_modules o target.
+src-tauri/gen/
+# dist/ es una copia de index.html, que sí se versiona.
+dist/
+node_modules/

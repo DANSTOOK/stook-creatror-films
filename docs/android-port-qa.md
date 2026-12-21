@@ -72,6 +72,37 @@ rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-andro
 La página **no fija** una versión mínima de Android ni de NDK — hay que
 comprobarlo en el proyecto real.
 
+#### Lo que cuesta montar la cadena, medido en esta máquina (20 dic 2026)
+
+La página oficial lista los pasos pero no avisa de dos cosas que costaron tiempo.
+Van aquí para que la próxima vez no las cueste:
+
+| Pieza | De dónde | Tamaño |
+|---|---|---:|
+| JDK 17 (Microsoft OpenJDK) | winget `Microsoft.OpenJDK.17` | ~180 MB |
+| Rust + 4 objetivos de Android | winget `Rustlang.Rustup` | ~1 GB |
+| Herramientas de línea de comandos | `dl.google.com/android/repository` | 143 MB |
+| platform-tools, android-35, build-tools 35, **NDK 27.2** | sdkmanager | ~2,5 GB |
+
+Unos **4 GB**, no los 10 que supuse: **no hace falta Android Studio**, solo las
+herramientas de línea de comandos.
+
+**Primer tropiezo: el `sdkmanager` nuevo no funciona aquí.** Desde la versión
+16111833 es un envoltorio de un "Android CLI" nuevo que usa el cliente HTTP de
+Java, y ese abre un socket de bucle local para su selector. En esta máquina eso
+falla (`UnixDomainSockets.connect0 → Invalid argument`) y con ello **todo** lo de
+red. No es el sandbox: falla igual sin él. La salida es bajar
+`commandlinetools-win-13114758_latest.zip`, la última con el `sdkmanager`
+clásico, que descarga sin bucle local.
+
+**Segundo tropiezo: Rust en Windows no enlaza de fábrica.** Su objetivo por
+defecto es `x86_64-pc-windows-msvc`, que pide el `link.exe` de Visual Studio —
+unos 7 GB de Build Tools. No hace falta: con la cadena **GNU**
+(`rustup default stable-x86_64-pc-windows-gnu`, ~300 MB) trae su propio
+enlazador, y al APK no le afecta, porque los objetivos de Android enlazan con el
+del NDK y no con el del anfitrión. Solo los scripts de compilación y las macros
+se compilan para el anfitrión.
+
 Sobre el motor web, Tauri es explícito: *«Tauri uses the system Android WebView,
 which is based on Chromium. Tauri does not bundle a WebView with your app, so the
 runtime version depends on the device's currently selected WebView provider.»*
@@ -341,10 +372,36 @@ siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 
 ### Fase 0 — Medir antes de prometer (1 semana, sin escribir puerto)
 
-**La sonda ya está escrita:** `tools/android-probe/index.html`. Una sola página,
-sin instalar nada y **sin APK**: se abre en el Chrome del teléfono o la tableta y
-contesta 0.1 a 0.6. No envía nada a ninguna parte; el resultado se copia al
+**La sonda ya está escrita:** `tools/android-probe/index.html`. Una sola página
+que contesta 0.1 a 0.6 y no envía nada a ninguna parte; el resultado se copia al
 portapapeles con el botón del final.
+
+Se usa de dos maneras, y conviene las dos:
+
+- **En el Chrome del teléfono**, abriendo la página. No instala nada.
+- **Como APK**, que es lo que de verdad hace falta: mide el **WebView del
+  sistema**, no Chrome. Son motores distintos y la diferencia importa
+  justo donde más (0.3, el codificador por hardware). Esto también contesta
+  la pregunta de si el puerto Tauri 2 compila, que hasta ahora era teoría.
+
+El APK sale de `tools/android-probe/src-tauri`, un proyecto Tauri 2 de verdad:
+
+```
+cd tools/android-probe
+npm install
+npx tauri android init     # genera el proyecto Gradle (no se versiona)
+npx tauri android build --apk --target aarch64 --debug
+```
+
+Dos detalles de la configuración que cuestan un intento si no se ven:
+`identifier` no puede quedarse en `com.tauri.dev` (Tauri lo rechaza), y
+`frontendDist` no puede apuntar a la carpeta del proyecto, o `node_modules`
+entero acaba dentro del APK; por eso `copy-page.mjs` copia la página a
+`dist/` y el paquete contiene solo eso.
+
+Y uno de Git Bash, que me costó una compilación entera: un `PATH` con rutas
+`C:/...` separadas por `:` se rompe, porque `C:` se lee como separador. La
+compilación va desde PowerShell.
 
 Sabe cuándo **no** puede fiarse de sí misma: si la pestaña pasa a segundo plano o
 se apaga la pantalla, el navegador deja de dibujar, y entonces dice que la medida

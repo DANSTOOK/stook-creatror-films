@@ -1,0 +1,74 @@
+# El APK de la sonda de Fase 0.
+#
+# Por qué en la nube y no en el PC: Windows aquí tiene Java roto para esto. Su
+# PipeImpl no consigue abrir la tubería que necesita cualquier selector NIO
+# ("Unable to establish loopback connection"), y sin selector el demonio de
+# Gradle no acepta conexiones del cliente. No es el cortafuegos (está apagado) ni
+# el sandbox (falla igual sin él): los sockets normales y AF_UNIX funcionan
+# sueltos, solo PipeImpl falla. El runner de Ubuntu no tiene ese problema y
+# además ya trae el SDK, así que aquí el APK sale en minutos.
+#
+# El APK es de DEPURACIÓN y va firmado con la clave de depuración de Android.
+# Sirve para medir en un aparato propio; no es una versión para distribuir.
+name: Sonda Android (APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/android-port]
+    paths:
+      - 'tools/android-probe/**'
+      - '.github/workflows/android-probe.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # El runner trae el SDK, pero el NDK que trae cambia de imagen en imagen.
+      # Se fija aquí para que el APK de dentro de un mes salga del mismo NDK.
+      - name: NDK 27.2
+        run: |
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/android-probe/src-tauri
+
+      - name: Instalar el CLI de Tauri
+        working-directory: tools/android-probe
+        run: npm ci
+
+      # gen/android no se versiona: lo regenera el CLI a partir de la
+      # configuración, y así el APK no depende de un Gradle versionado a mano.
+      - name: Generar el proyecto Android
+        working-directory: tools/android-probe
+        run: npx tauri android init
+
+      - name: Construir el APK
+        working-directory: tools/android-probe
+        run: npx tauri android build --apk --debug
+
+      - name: Dónde quedó
+        run: find tools/android-probe/src-tauri/gen/android -name '*.apk' -print -exec ls -la {} +
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonda-scf-apk
+          path: tools/android-probe/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
