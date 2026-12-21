@@ -576,7 +576,7 @@ contra esta, y a mano no se puede comparar nada.
 | 0.2 | compila y enlaza en **8 ms**; rojo 54 pedido, 54,54,54 obtenido | < 1/255 — **exacto, diferencia 0** |
 | 0.3 | H.264 Main 1080p **y High 4K por hardware**; HEVC 1080p por hardware | H.264 Main 1080p — **pasa, y de sobra** |
 | 0.4 | **120,9 fps** componiendo 1080p (363 cuadros en 3 s) | ≥ 24 — **pasa, pero ver abajo** |
-| 0.5 | **sin medir**: hay que pulsar «Medir un minuto» | caída < 30 % |
+| 0.5 | **0 % de caída** en dos minutos seguidos; Android declara `Thermal Status: 0` | < 30 % — **pasa, pero mide menos de lo que parece** |
 | 0.6 | `deviceMemory` dice **8 GB**, que es su tope | fija el techo real — **no lo fija** |
 
 **0.3 es la importante, y cambia el plan a mejor.** Este documento decía que si
@@ -632,18 +632,55 @@ grave**: la fila de pestañas de 48 dp del diseño de teléfono vive justo donde
 está la barra de navegación, es decir, justo donde no se puede tocar. Va a la
 Fase 1 como requisito, no como detalle.
 
-Lo que queda de la Fase 0 es **la prueba 5**: el minuto que contesta a §3.5, el
-calor, que es el límite que no se ve y el que decide si una exportación larga
-tarda lo que promete su primer minuto.
+#### El minuto del calor, medido por cable (21 dic 2026)
 
-Era la única prueba que dependía de que alguien pulsara un botón, así que en la
-`sonda-v2` **arranca sola** tres segundos después de la prueba 4 (tocar el botón
-durante la cuenta atrás la deja en manual), y la página pide un `wakeLock` de
-pantalla para que no se apague a mitad e invalide la medida. Comprobado de
-extremo a extremo en un navegador de verdad antes de publicarla: la cuenta atrás
-sale sola, el minuto corre solo, y el informe acaba con seis tramos de diez
-segundos y su caída. Lo que **no** se puede comprobar fuera del aparato es el
-relleno de zonas seguras: en un escritorio los insets valen 0.
+Teléfono **SM-S948B con Android 17**, conectado por USB y manejado desde el PC:
+la medida se lanzó y se recogió por el DevTools del propio WebView, así que el
+JSON de abajo es el que escribió la página, no una transcripción de una captura.
+
+| | |
+|---|---|
+| Tramos de 10 s | **120 → 120 → 120 → 120 → 120 → 120 fps** |
+| Caída del primero al último | **0 %** |
+| Cuadros en el minuto | 7203 |
+| Y un **segundo** minuto seguido | byte a byte **el mismo resultado** |
+| Lo que declara Android al acabar | `Thermal Status: 0` — ni un escalón de estrangulamiento |
+
+**Pero esto mide menos de lo que parece, y conviene decirlo antes que
+celebrarlo.** La prueba dibuja un paso a 1080p por cuadro dentro de
+`requestAnimationFrame`, que va al ritmo del vsync: el techo son los 120 Hz de
+la pantalla. «120 planos» quiere decir **«no bajó nunca del techo»**, y que el
+aparato ni se despeinó —lo confirma el 0 del servicio térmico, que no es una
+opinión de la página sino lo que dice el propio Android—. Lo que **no** dice es
+cuánto aguanta a plena carga: una exportación real no está limitada por el
+vsync, y además suma decodificar y codificar encima de componer.
+
+Así que §3.5 queda **medio contestada**: este aparato no se estrangula pronto ni
+por poco, que era el miedo. Para la otra mitad hace falta una prueba que no vaya
+atada al vsync —un bucle suelto, o directamente un ciclo de codificación— y eso
+es trabajo de la Fase 1, no de una sonda de una página.
+
+Las dos mediciones salieron idénticas, así que se guarda una:
+`docs/android-probe-runs/2026-12-21-sm-s948b-sostenido.json`.
+
+#### Las barras del sistema, medidas y corregidas en el aparato
+
+El arreglo no se puede comprobar en un escritorio, donde los insets valen 0, así
+que se comprobó en el teléfono: se inyectó en la página ya abierta la regla
+exacta de la `sonda-v2` y se volvió a capturar la pantalla.
+
+Lo que declara este aparato: **`safe-area-inset-top: 40px`, `bottom: 48px`**,
+los lados a 0. Con la regla, el relleno del `body` pasa de `16px` a
+**`56px 16px 64px`**, que es exactamente apartar la barra de estado y la de
+navegación.
+
+| Antes | Después |
+|---|---|
+| ![el reloj encima del contenido](android-probe-runs/2026-12-21-barras-encima.png) | ![el título ya debajo de la barra](android-probe-runs/2026-12-21-barras-corregidas.png) |
+
+En la primera, el reloj se come la fila «Rojo sin saturación» y la barra de
+navegación tapa el JSON. En la segunda, el título empieza donde tiene que
+empezar.
 
 ### Fase 1 — Tableta apaisada (la fruta madura)
 
