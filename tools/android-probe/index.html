@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fase 0 — ¿aguanta este aparato el editor?</title>
+<!--
+  La sonda de la Fase 0 (docs/android-port-qa.md §6).
+
+  Una sola página, sin instalar nada, sin APK: se abre en el navegador del
+  teléfono o la tableta y contesta las seis preguntas que deciden la forma del
+  puerto. Dos de ellas mandan: si hay codificador de vídeo POR HARDWARE desde
+  este motor, y cuánto rinde el aparato cuando ya se ha calentado.
+
+  No manda nada a ninguna parte. Lo que mide se queda en la pantalla y se copia
+  al portapapeles con el botón del final.
+-->
+<style>
+  :root { color-scheme: dark; --ok:#4ade80; --no:#f87171; --meh:#fbbf24; --dim:#94a3b8; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:#0b0f16; color:#e2e8f0;
+         font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  h1 { font-size:19px; margin:0 0 4px; }
+  p.sub { margin:0 0 18px; color:var(--dim); font-size:13px; }
+  section { border:1px solid #1e293b; border-radius:12px; padding:12px 14px; margin-bottom:10px; background:#0f172a; }
+  h2 { font-size:14px; margin:0 0 8px; display:flex; gap:8px; align-items:baseline; }
+  h2 .n { color:var(--dim); font-variant-numeric:tabular-nums; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:13px; }
+  .row .k { color:var(--dim); }
+  .row .v { text-align:right; font-variant-numeric:tabular-nums; }
+  .ok{color:var(--ok)} .no{color:var(--no)} .meh{color:var(--meh)}
+  .verdict { margin-top:8px; padding-top:8px; border-top:1px solid #1e293b; font-size:13px; font-weight:600; }
+  button { width:100%; min-height:48px; margin-top:4px; border:0; border-radius:10px;
+           background:#2563eb; color:#fff; font-size:15px; font-weight:600; }
+  button:disabled { background:#1e293b; color:var(--dim); }
+  button.second { background:#1e293b; color:#e2e8f0; margin-top:10px; }
+  canvas { display:block; width:100%; max-width:320px; height:auto; border-radius:8px; margin-top:8px; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:11px; color:var(--dim); margin:8px 0 0; }
+</style>
+</head>
+<body>
+<h1>Fase 0 — ¿aguanta este aparato el editor?</h1>
+<p class="sub">Nada se instala y nada se envía. Deja la pantalla encendida: la prueba 5 tarda un minuto.</p>
+
+<section id="s0"><h2><span class="n">0</span> El aparato</h2><div id="d0"></div></section>
+<section id="s1"><h2><span class="n">1</span> WebGL2, que es donde se dibuja todo</h2><div id="d1"></div></section>
+<section id="s2"><h2><span class="n">2</span> Los shaders compilan y dan el color correcto</h2><div id="d2"></div></section>
+<section id="s3"><h2><span class="n">3</span> Codificador de vídeo por hardware</h2><div id="d3"></div></section>
+<section id="s4"><h2><span class="n">4</span> A cuántos cuadros compone 1080p</h2><div id="d4"></div></section>
+<section id="s5"><h2><span class="n">5</span> Cuánto aguanta antes de calentarse</h2><div id="d5"></div>
+  <button id="run5">Medir un minuto</button></section>
+
+<button class="second" id="copy">Copiar todo el resultado</button>
+<pre id="out"></pre>
+
+<script type="module">
+const report = {};
+const el = (id) => document.getElementById(id);
+const mark = (good) => (good === true ? 'ok' : good === false ? 'no' : 'meh');
+function line(box, key, value, good) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<span class="k"></span><span class="v ${mark(good)}"></span>`;
+  row.children[0].textContent = key;
+  row.children[1].textContent = value;
+  box.appendChild(row);
+}
+function verdict(box, text, good) {
+  const p = document.createElement('div');
+  p.className = `verdict ${mark(good)}`;
+  p.textContent = text;
+  box.appendChild(p);
+}
+
+/* 0 — el aparato ------------------------------------------------------- */
+{
+  const b = el('d0');
+  const dpr = window.devicePixelRatio || 1;
+  report.device = {
+    ua: navigator.userAgent,
+    cssPx: `${window.innerWidth}x${window.innerHeight}`,
+    dpr,
+    cores: navigator.hardwareConcurrency ?? null,
+    memoryGb: navigator.deviceMemory ?? null,
+    coarse: window.matchMedia('(pointer: coarse)').matches,
+  };
+  line(b, 'Ancho en dp (lo que mide la página)', `${window.innerWidth} dp`,
+       window.innerWidth >= 600 ? true : null);
+  line(b, 'Clase de ventana', window.innerWidth < 600 ? 'compact' : window.innerWidth < 840 ? 'medium' : 'expanded', null);
+  line(b, 'Densidad', `${dpr}x`, null);
+  line(b, 'Núcleos', String(navigator.hardwareConcurrency ?? '?'), null);
+  // navigator.deviceMemory se redondea a 0,25/0,5/1/2/4/8 y se queda en 8 arriba.
+  line(b, 'Memoria declarada', navigator.deviceMemory ? `${navigator.deviceMemory} GB (redondeado)` : 'no la dice', null);
+  line(b, 'Puntero grueso (dedo)', report.device.coarse ? 'sí' : 'no', report.device.coarse);
+}
+
+/* 1 — WebGL2 ----------------------------------------------------------- */
+let gl = null;
+{
+  const b = el('d1');
+  const canvas = document.createElement('canvas');
+  canvas.width = 64; canvas.height = 64;
+  gl = canvas.getContext('webgl2', {
+    alpha: true, premultipliedAlpha: false, antialias: false,
+    depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance',
+  });
+  if (!gl) {
+    report.webgl2 = { ok: false };
+    line(b, 'WebGL2', 'no hay', false);
+    verdict(b, 'Sin WebGL2 no hay editor. Aquí se acaba.', false);
+  } else {
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const units = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+    // Las dos que el motor pide por su nombre.
+    const floatBuf = Boolean(gl.getExtension('EXT_color_buffer_float'));
+    const parallel = Boolean(gl.getExtension('KHR_parallel_shader_compile'));
+    report.webgl2 = {
+      ok: true,
+      renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null,
+      maxTex, units, floatBuf, parallel,
+      webgpu: 'gpu' in navigator,
+    };
+    line(b, 'GPU', report.webgl2.renderer ?? 'no la dice', null);
+    line(b, 'Textura máxima', `${maxTex} px`, maxTex >= 4096);
+    line(b, 'Texturas a la vez', String(units), units >= 16);
+    line(b, 'EXT_color_buffer_float', floatBuf ? 'sí' : 'no', floatBuf);
+    line(b, 'KHR_parallel_shader_compile', parallel ? 'sí' : 'no', parallel ? true : null);
+    line(b, 'WebGPU presente', 'gpu' in navigator ? 'sí' : 'no', null);
+    const fine = maxTex >= 4096 && floatBuf;
+    verdict(b, fine
+      ? `Da para 4K de textura${maxTex >= 8192 ? ' y de sobra' : ''}.`
+      : maxTex >= 4096 ? 'Falta EXT_color_buffer_float: hay que revisar el paso de color.' : 'Textura máxima corta: techo de 1080p.',
+      fine);
+  }
+}
+
+/* 2 — un shader de verdad, y el color que saca ------------------------- */
+{
+  const b = el('d2');
+  if (!gl) { line(b, 'Sin WebGL2', 'no se puede medir', false); }
+  else {
+    // El mismo tipo de paso que hace el grado: saturación sobre un color
+    // conocido, leído de vuelta. Si la GPU lo calcula bien, el resultado es
+    // exacto a menos de 1/255.
+    const vs = `#version 300 es
+      in vec2 p; out vec2 uv;
+      void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+    const fs = `#version 300 es
+      precision highp float;
+      in vec2 uv; out vec4 o;
+      uniform vec3 u_color; uniform float u_sat;
+      void main(){
+        float l = dot(u_color, vec3(0.2126, 0.7152, 0.0722));
+        o = vec4(mix(vec3(l), u_color, u_sat), 1.0);
+      }`;
+    const make = (type, src) => {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'no compila');
+      return s;
+    };
+    try {
+      const t0 = performance.now();
+      const prog = gl.createProgram();
+      gl.attachShader(prog, make(gl.VERTEX_SHADER, vs));
+      gl.attachShader(prog, make(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'no enlaza');
+      const ms = performance.now() - t0;
+      gl.useProgram(prog);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'p');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      gl.viewport(0, 0, 64, 64);
+      // Rojo puro, saturación a cero: tiene que salir su propio gris (0.2126).
+      gl.uniform3f(gl.getUniformLocation(prog, 'u_color'), 1, 0, 0);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_sat'), 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const px = new Uint8Array(4);
+      gl.readPixels(32, 32, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const want = Math.round(0.2126 * 255);
+      const off = Math.max(Math.abs(px[0] - want), Math.abs(px[1] - want), Math.abs(px[2] - want));
+      report.shader = { compileMs: Math.round(ms), got: [px[0], px[1], px[2]], want, off };
+      line(b, 'Compila y enlaza', `${Math.round(ms)} ms`, true);
+      line(b, 'Rojo sin saturación', `${px[0]},${px[1]},${px[2]} (se esperaba ${want})`, off <= 1);
+      verdict(b, off <= 1 ? 'El color sale donde tiene que salir.' : `Se desvía ${off}/255: el grado no coincidiría con la exportación.`, off <= 1);
+    } catch (error) {
+      report.shader = { error: String(error) };
+      line(b, 'Shader', 'no compila', false);
+      verdict(b, String(error).slice(0, 200), false);
+    }
+  }
+}
+
+/* 3 — codificador por hardware ----------------------------------------- */
+{
+  const b = el('d3');
+  if (!('VideoEncoder' in window)) {
+    report.encoder = { webcodecs: false };
+    line(b, 'WebCodecs', 'no existe en este motor', false);
+    verdict(b, 'Sin WebCodecs hay que exportar por MediaCodec desde el día uno (JNI). Es la respuesta que más cambia el plan. Compruébalo en el Chrome del aparato, no en un visor embebido: algunos no lo traen.', false);
+  } else {
+    const want = [
+      ['H.264 Main 1080p', 'avc1.4d0028', 1920, 1080],
+      ['H.264 High 4K',    'avc1.640033', 3840, 2160],
+      ['HEVC 1080p',       'hvc1.1.6.L93.B0', 1920, 1080],
+      ['VP9 1080p',        'vp09.00.10.08', 1920, 1080],
+      ['AV1 1080p',        'av01.0.04M.08', 1920, 1080],
+    ];
+    report.encoder = { webcodecs: true, codecs: {} };
+    for (const [name, codec, width, height] of want) {
+      let hw = false, sw = false;
+      for (const mode of ['prefer-hardware', 'prefer-software']) {
+        try {
+          const r = await VideoEncoder.isConfigSupported({
+            codec, width, height, bitrate: 8_000_000, framerate: 30, hardwareAcceleration: mode,
+          });
+          if (r.supported) { if (mode === 'prefer-hardware') hw = true; else sw = true; }
+        } catch { /* una configuración que el motor rechaza cuenta como no */ }
+      }
+      report.encoder.codecs[name] = { hardware: hw, software: sw };
+      line(b, name, hw ? 'hardware' : sw ? 'solo software' : 'no', hw ? true : sw ? null : false);
+    }
+    const h264 = report.encoder.codecs['H.264 Main 1080p'];
+    verdict(b, h264.hardware
+      ? 'Hay codificador por hardware para H.264 1080p: se puede exportar por WebCodecs.'
+      : h264.software
+        ? 'Solo software: eso es batería y calor. Habría que ir por MediaCodec (JNI).'
+        : 'Ni siquiera software para H.264: exportar por el motor web queda descartado.',
+      h264.hardware);
+  }
+}
+
+/* 4 y 5 — cuántos cuadros, y cuánto aguanta ---------------------------- */
+function composite(seconds, onTick) {
+  // Un paso a 1920x1080 por cuadro, que es lo que hace el compositor: textura,
+  // shader, dibujo. Sin leer píxeles de vuelta, porque eso es otra medida.
+  return new Promise((done) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920; canvas.height = 1080;
+    const g = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    if (!g) return done(null);
+    const vs = `#version 300 es
+      in vec2 p; out vec2 uv;
+      void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+    const fs = `#version 300 es
+      precision highp float;
+      in vec2 uv; out vec4 o; uniform sampler2D u_tex; uniform float u_t;
+      void main(){
+        vec4 c = texture(u_tex, uv + vec2(sin(u_t + uv.y * 6.0) * 0.01, 0.0));
+        float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 graded = mix(vec3(l), c.rgb, 1.2) * 1.05 + 0.02;
+        float d = distance(uv, vec2(0.5));
+        o = vec4(graded * (1.0 - d * 0.35), c.a);
+      }`;
+    const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
+    const prog = g.createProgram();
+    g.attachShader(prog, sh(g.VERTEX_SHADER, vs));
+    g.attachShader(prog, sh(g.FRAGMENT_SHADER, fs));
+    g.linkProgram(prog); g.useProgram(prog);
+    const buf = g.createBuffer();
+    g.bindBuffer(g.ARRAY_BUFFER, buf);
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), g.STATIC_DRAW);
+    const loc = g.getAttribLocation(prog, 'p');
+    g.enableVertexAttribArray(loc);
+    g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+    // Una textura 1920x1080, como un fotograma de vídeo.
+    const tex = g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, tex);
+    const pixels = new Uint8Array(1920 * 1080 * 4);
+    for (let i = 0; i < pixels.length; i += 4) { pixels[i] = i % 255; pixels[i+1] = (i >> 8) % 255; pixels[i+2] = 128; pixels[i+3] = 255; }
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1920, 1080, 0, g.RGBA, g.UNSIGNED_BYTE, pixels);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    g.viewport(0, 0, 1920, 1080);
+    const uT = g.getUniformLocation(prog, 'u_t');
+    const started = performance.now();
+    const marks = [];
+    let frames = 0;
+    // Un navegador estrangula requestAnimationFrame en una pestana que no se ve
+    // y lo para del todo con la pantalla apagada. Los cuadros que no se
+    // dibujaron no son lentitud del aparato: la medida se tira.
+    let hidden = document.hidden;
+    const watch = () => { if (document.hidden) hidden = true; };
+    document.addEventListener('visibilitychange', watch);
+    const tick = (now) => {
+      g.uniform1f(uT, (now - started) / 1000);
+      g.drawArrays(g.TRIANGLES, 0, 3);
+      frames += 1;
+      marks.push(now);
+      const elapsed = now - started;
+      if (onTick) onTick(elapsed, frames);
+      if (elapsed < seconds * 1000) requestAnimationFrame(tick);
+      else {
+        // Los cuadros por segundo de cada tramo de diez, para ver la caída.
+        const slices = [];
+        for (let from = 0; from < seconds * 1000; from += 10_000) {
+          const inSlice = marks.filter((m) => m - started >= from && m - started < from + 10_000);
+          if (inSlice.length > 1) slices.push(Math.round((inSlice.length / 10) * 10) / 10);
+        }
+        g.getExtension('WEBGL_lose_context')?.loseContext();
+        document.removeEventListener('visibilitychange', watch);
+        const fps = Math.round((frames / (elapsed / 1000)) * 10) / 10;
+        // Menos de cinco cuadros por segundo no lo hace ninguna GPU con un solo
+        // paso a 1080p: eso es la pestana en segundo plano, no el aparato.
+        done({ fps, frames, slices, trusted: !hidden && fps >= 5 });
+      }
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+{
+  const b = el('d4');
+  if (!gl) { line(b, 'Sin WebGL2', 'no se puede medir', false); }
+  else {
+    line(b, 'Midiendo…', '3 s', null);
+    const r = await composite(3);
+    b.innerHTML = '';
+    if (!r) { line(b, 'No se pudo abrir un contexto 1080p', '', false); }
+    else {
+      report.composite = r;
+      if (!r.trusted) {
+        line(b, 'Cuadros dibujados', `${r.frames} en 3 s`, false);
+        verdict(b, 'No cuenta: la página estuvo en segundo plano o la pantalla se apagó, y el navegador deja de dibujar. Vuelve a cargarla con la página a la vista.', false);
+      } else {
+      // La pantalla manda: 60 Hz es el techo de casi todas.
+      line(b, 'Cuadros por segundo a 1080p', `${r.fps}`, r.fps >= 24 ? (r.fps >= 50 ? true : null) : false);
+      line(b, 'Cuadros dibujados', String(r.frames), null);
+      verdict(b, r.fps >= 50
+        ? 'Va al ritmo de la pantalla: el compositor no es el cuello de botella.'
+        : r.fps >= 24 ? 'Suficiente para editar, justo para previsualizar a 30.' : 'Por debajo de 24: habría que bajar la resolución de previsualización.',
+        r.fps >= 24);
+      }
+    }
+  }
+}
+
+{
+  const b = el('d5');
+  line(b, 'Sin medir', 'pulsa el botón', null);
+  el('run5').addEventListener('click', async () => {
+    el('run5').disabled = true;
+    el('run5').textContent = 'Midiendo… deja la pantalla encendida';
+    b.innerHTML = '';
+    const progress = document.createElement('div');
+    progress.className = 'row';
+    progress.innerHTML = '<span class="k">Van</span><span class="v">0 s</span>';
+    b.appendChild(progress);
+    const r = await composite(60, (ms) => { progress.children[1].textContent = `${Math.round(ms / 1000)} s`; });
+    b.innerHTML = '';
+    if (!r) { line(b, 'No se pudo medir', '', false); el('run5').disabled = false; return; }
+    report.sustained = r;
+    if (!r.trusted) {
+      line(b, 'Cuadros dibujados', `${r.frames} en 60 s`, false);
+      verdict(b, 'No cuenta: la página pasó a segundo plano o la pantalla se apagó. Hay que tenerla a la vista el minuto entero.', false);
+      el('run5').textContent = 'Medir otra vez';
+      el('run5').disabled = false;
+      return;
+    }
+    const first = r.slices[0] ?? r.fps;
+    const last = r.slices[r.slices.length - 1] ?? r.fps;
+    const drop = first > 0 ? Math.round(((first - last) / first) * 100) : 0;
+    line(b, 'Por tramos de 10 s', r.slices.join(' → ') + ' fps', null);
+    line(b, 'Caída del primero al último', `${drop} %`, drop <= 30 ? (drop <= 10 ? true : null) : false);
+    verdict(b, drop <= 10
+      ? 'Casi no se estrangula: una exportación larga iría a ritmo parejo.'
+      : drop <= 30 ? 'Se estrangula algo: una exportación larga tardaría más de lo que promete su primer minuto.'
+      : 'Se estrangula fuerte. Hay que usar la Thermal API y bajar la carga sola, y medir siempre con Fixed Performance Mode.',
+      drop <= 30);
+    el('run5').textContent = 'Medir otro minuto';
+    el('run5').disabled = false;
+  });
+}
+
+el('copy').addEventListener('click', async () => {
+  const text = JSON.stringify(report, null, 2);
+  el('out').textContent = text;
+  try { await navigator.clipboard.writeText(text); el('copy').textContent = 'Copiado'; }
+  catch { el('copy').textContent = 'No deja copiar: está abajo, selecciónalo'; }
+});
+</script>
+</body>
+</html>

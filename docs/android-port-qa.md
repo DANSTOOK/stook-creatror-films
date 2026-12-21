@@ -323,6 +323,16 @@ siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 
 ### Fase 0 — Medir antes de prometer (1 semana, sin escribir puerto)
 
+**La sonda ya está escrita:** `tools/android-probe/index.html`. Una sola página,
+sin instalar nada y **sin APK**: se abre en el Chrome del teléfono o la tableta y
+contesta 0.1 a 0.6. No envía nada a ninguna parte; el resultado se copia al
+portapapeles con el botón del final.
+
+Sabe cuándo **no** puede fiarse de sí misma: si la pestaña pasa a segundo plano o
+se apaga la pantalla, el navegador deja de dibujar, y entonces dice que la medida
+no cuenta en vez de dar 0,3 fps por bueno. (Comprobado: 180 fps con la página a
+la vista, 0,3 con ella oculta.)
+
 Una página de prueba, servida a un teléfono y a una tableta reales, que conteste:
 
 | # | Pregunta | Cómo | Criterio |
