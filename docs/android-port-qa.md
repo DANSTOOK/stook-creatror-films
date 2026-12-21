@@ -618,18 +618,29 @@ años con el WebView sin actualizar, WebCodecs y WebGPU pueden no estar.
 **Y un fallo que el JSON no puede contar, porque se ve y no se mide.** En la
 captura del aparato, **las barras del sistema están encima del contenido**: el
 reloj pisa el título y la barra de navegación de abajo tapa la línea del códec.
-La página no declara `viewport-fit=cover` ni reserva las zonas seguras con
-`env(safe-area-inset-*)`, así que Android dibuja sus barras sobre ella.
+La causa, mirada en el fuente y no supuesta: la página **sí** declara
+`viewport-fit=cover` —que es lo que se quiere, para que el fondo llegue a los
+bordes— pero entonces el contenido hay que apartarlo a mano con
+`env(safe-area-inset-*)`, y no lo hacía. Arreglado en la `sonda-v2`: el relleno
+del `body` suma el inset de cada lado.
 
 En la sonda es una molestia —los números se leen igual— pero **en el editor sería
 grave**: la fila de pestañas de 48 dp del diseño de teléfono vive justo donde
 está la barra de navegación, es decir, justo donde no se puede tocar. Va a la
 Fase 1 como requisito, no como detalle.
 
-Lo que queda de la Fase 0 es **la prueba 5**: un minuto con la pantalla
-encendida y la página a la vista. Es la única que contesta a §3.5, el calor, que
-es el límite que no se ve y el que decide si una exportación larga tarda lo que
-promete su primer minuto.
+Lo que queda de la Fase 0 es **la prueba 5**: el minuto que contesta a §3.5, el
+calor, que es el límite que no se ve y el que decide si una exportación larga
+tarda lo que promete su primer minuto.
+
+Era la única prueba que dependía de que alguien pulsara un botón, así que en la
+`sonda-v2` **arranca sola** tres segundos después de la prueba 4 (tocar el botón
+durante la cuenta atrás la deja en manual), y la página pide un `wakeLock` de
+pantalla para que no se apague a mitad e invalide la medida. Comprobado de
+extremo a extremo en un navegador de verdad antes de publicarla: la cuenta atrás
+sale sola, el minuto corre solo, y el informe acaba con seis tramos de diez
+segundos y su caída. Lo que **no** se puede comprobar fuera del aparato es el
+relleno de zonas seguras: en un escritorio los insets valen 0.
 
 ### Fase 1 — Tableta apaisada (la fruta madura)
 
