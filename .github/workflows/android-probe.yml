@@ -60,9 +60,22 @@ jobs:
         working-directory: tools/android-probe
         run: npx tauri android init
 
+      # El log completo de una ejecución solo se descarga con autenticación, así
+      # que si falla, las líneas de error se publican como anotaciones: eso sí se
+      # lee desde fuera, y evita tener que pedírselo a quien lanzó la compilación.
       - name: Construir el APK
         working-directory: tools/android-probe
-        run: npx tauri android build --apk --debug
+        run: |
+          set -o pipefail
+          if ! npx tauri android build --apk --debug 2>&1 | tee /tmp/apk-build.log; then
+            echo "::group::Las últimas 150 líneas"
+            tail -n 150 /tmp/apk-build.log
+            echo "::endgroup::"
+            grep -nE "error|Error|FAILURE|What went wrong|Caused by|Could not|Unsupported|required" /tmp/apk-build.log \
+              | tail -n 20 \
+              | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          fi
 
       - name: Dónde quedó
         run: find tools/android-probe/src-tauri/gen/android -name '*.apk' -print -exec ls -la {} +
