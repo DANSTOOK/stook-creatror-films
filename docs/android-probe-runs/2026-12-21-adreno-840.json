@@ -1,0 +1,31 @@
+{
+  "device": {
+    "ua": "Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/161.0.0.0 Mobile Safari/537.36",
+    "cssPx": "384x832",
+    "dpr": 3.75,
+    "cores": 8,
+    "memoryGb": 8,
+    "coarse": true
+  },
+  "webgl2": {
+    "ok": true,
+    "renderer": "Adreno (TM) 840",
+    "maxTex": 8192,
+    "units": 16,
+    "floatBuf": true,
+    "parallel": false,
+    "webgpu": true
+  },
+  "shader": { "compileMs": 8, "got": [54, 54, 54], "want": 54, "off": 0 },
+  "encoder": {
+    "webcodecs": true,
+    "codecs": {
+      "H.264 Main 1080p": { "hardware": true, "software": true },
+      "H.264 High 4K": { "hardware": true, "software": true },
+      "HEVC 1080p": { "hardware": true, "software": false },
+      "VP9 1080p": { "hardware": false, "software": true },
+      "AV1 1080p": { "hardware": false, "software": true }
+    }
+  },
+  "composite": { "fps": 120.9, "frames": 363, "slices": [36.1], "trusted": true }
+}

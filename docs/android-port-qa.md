@@ -558,6 +558,68 @@ Una página de prueba, servida a un teléfono y a una tableta reales, que contes
 **Si 0.3 falla, el proyecto cambia de forma**: habría que exportar por JNI a
 MediaCodec desde el principio, no por WebCodecs. Por eso va primero.
 
+#### Primera medición real (21 dic 2026)
+
+El APK corriendo en un teléfono de verdad. **Cuatro de las seis preguntas de la
+tabla ya tienen respuesta, y la que decidía la forma del proyecto sale a favor.**
+
+La medición tal cual salió, sin tocar, queda guardada en
+`docs/android-probe-runs/2026-12-21-adreno-840.json`: las siguientes se comparan
+contra esta, y a mano no se puede comparar nada.
+
+| # | Respuesta | Criterio |
+|---|---|---|
+| 0.1 | WebGL2 sí, Adreno 840, `MAX_TEXTURE_SIZE` **8192** | ≥ 4096 — **pasa con el doble** |
+| 0.2 | compila y enlaza en **8 ms**; rojo 54 pedido, 54,54,54 obtenido | < 1/255 — **exacto, diferencia 0** |
+| 0.3 | H.264 Main 1080p **y High 4K por hardware**; HEVC 1080p por hardware | H.264 Main 1080p — **pasa, y de sobra** |
+| 0.4 | **120,9 fps** componiendo 1080p (363 cuadros en 3 s) | ≥ 24 — **pasa, pero ver abajo** |
+| 0.5 | **sin medir**: hay que pulsar «Medir un minuto» | caída < 30 % |
+| 0.6 | `deviceMemory` dice **8 GB**, que es su tope | fija el techo real — **no lo fija** |
+
+**0.3 es la importante, y cambia el plan a mejor.** Este documento decía que si
+0.3 fallaba habría que exportar por JNI a MediaCodec desde el principio. No
+falla: WebCodecs entrega el codificador por hardware **desde la propia página**,
+y no solo 1080p sino **H.264 High a 4K**. El camino de Rust + MediaCodec deja de
+ser el plan y pasa a ser el repuesto. VP9 y AV1 solo salen por software: o no se
+ofrecen, o se avisa de lo que cuestan.
+
+**0.4 no mide lo que parece.** 120,9 fps es el techo de la pantalla, no el del
+aparato: `requestAnimationFrame` va al ritmo del vsync y esta es de 120 Hz. Lo
+que se aprende es «el compositor no es el cuello de botella»; cuánto margen
+sobra por encima, esta prueba no puede decirlo.
+
+Y un número del JSON que **no** hay que leer: `slices: [36,1]`. Los tramos se
+cuentan de diez en diez segundos y la prueba 4 dura tres, así que 361 cuadros
+divididos entre 10 dan 36,1. No es una caída de rendimiento; es un tramo
+incompleto. La caída de verdad la mide la prueba 5, que es la que falta.
+
+**0.6 no queda resuelta.** `navigator.deviceMemory` está acotada por la norma a
+un máximo de 8, así que «8 GB» quiere decir «ocho o más». El muro de memoria de
+§3.4 sigue sin medir.
+
+Otras dos cosas que salieron de propina:
+
+- **`KHR_parallel_shader_compile`: no.** Compilar un shader bloquea el hilo.
+  Son 8 ms cada uno, tolerable de uno en uno, pero seis efectos compilados a la
+  vez en el primer uso son 50 ms de tirón. Hay que compilarlos antes, no al
+  pedirlos.
+- **WebGPU está presente** en el WebView, y los búferes de color en coma
+  flotante también (`EXT_color_buffer_float`), que es lo que hace falta para
+  trabajar en lineal.
+
+**Un aviso sobre lo que esto NO demuestra.** Es **un** aparato, y de los buenos:
+un Adreno 840 es GPU de gama alta de 2025. Esto marca el **techo**, no el suelo.
+Además el agente de usuario viene congelado —`Android 10; K; wv`, que es lo que
+Chrome declara desde hace versiones para todos— así que de ahí no se lee ni la
+versión real de Android ni el modelo; lo único cierto es el `wv`: es un WebView,
+y su versión la actualiza el usuario por su cuenta. En un aparato de hace tres
+años con el WebView sin actualizar, WebCodecs y WebGPU pueden no estar.
+
+Lo que queda de la Fase 0 es **la prueba 5**: un minuto con la pantalla
+encendida y la página a la vista. Es la única que contesta a §3.5, el calor, que
+es el límite que no se ve y el que decide si una exportación larga tarda lo que
+promete su primer minuto.
+
 ### Fase 1 — Tableta apaisada (la fruta madura)
 
 Objetivo: tableta de 10" en *Expanded*, donde la interfaz actual casi vale.
