@@ -400,8 +400,56 @@ entero acaba dentro del APK; por eso `copy-page.mjs` copia la página a
 `dist/` y el paquete contiene solo eso.
 
 Y uno de Git Bash, que me costó una compilación entera: un `PATH` con rutas
-`C:/...` separadas por `:` se rompe, porque `C:` se lee como separador. La
-compilación va desde PowerShell.
+`C:/...` separadas por `:` se rompe, porque `C:` se lee como separador.
+
+**Pero el APK no se compila en este PC, y no por falta de herramientas.** Gradle
+no puede arrancar aquí: su demonio se levanta, escucha en `localhost` y el
+cliente nunca llega a conectarse. La causa, medida y no supuesta, es que el
+`PipeImpl` del Java de esta máquina no abre la tubería que necesita **cualquier
+selector NIO**:
+
+| Prueba | Resultado |
+|---|---|
+| `Socket` clásico sobre bucle local | funciona |
+| `SocketChannel` NIO sobre bucle local | funciona |
+| AF_UNIX suelto, en la carpeta del usuario | funciona |
+| `Selector.open()` | **falla** |
+
+Falla con los dos proveedores (`WEPollSelectorProvider` y el clásico de
+Windows) y apuntando el directorio temporal a tres sitios distintos. No es el
+cortafuegos —está apagado y no hay reglas para Java— ni el sandbox: falla igual
+desactivándolo. Y es la **misma** causa que tumbó al `sdkmanager` nuevo: un solo
+fallo explicaba los dos síntomas.
+
+Eso deja una pescadilla que se muerde la cola: el `sdkmanager` clásico es el
+único que funciona aquí, y **no puede instalar `platforms;android-37`**, que es
+justo la que pide la plantilla de Tauri. Su esquema de repositorio es anterior a
+esa plataforma.
+
+Por eso el APK sale de `.github/workflows/android-probe.yml`, en un runner de
+Ubuntu, donde nada de esto pasa y el SDK ya viene puesto.
+
+#### Tres intentos hasta el APK, y por qué importan
+
+1. **La #1 falló con "exit code 1" y nada más.** El log completo de una
+   ejecución solo se descarga con autenticación, así que desde fuera no había
+   forma de leer la causa. Se arregló haciendo que el propio paso publique las
+   líneas de error como **anotaciones**, que sí son públicas. Un cambio solo, sin
+   arreglar nada a la vez, para que la siguiente diera la causa de verdad en vez
+   de confirmar una corazonada.
+2. **La #2 la dio:** `npm error Missing script: "tauri"`. El proyecto Gradle
+   generado **llama de vuelta al CLI** — su `BuildTask.kt` ejecuta
+   `npm run -- tauri android android-studio-script` — y `tauri android init`
+   eligió npm porque así se invocó el CLI. Ese script no es un atajo cómodo: sin
+   él no hay APK.
+3. **Y de paso, leyendo el proyecto generado en vez de esperar a que fallara:**
+   pide `compileSdk = 37` y el flujo instalaba la 35. Ahora el paso **lee** la
+   versión del propio proyecto, porque un 37 escrito a mano se queda viejo en
+   silencio, que es exactamente como llegó ahí el 35.
+
+Una cosa más de la #2, pequeña pero que engaña: "thiserror" contiene "error", y
+nueve de las diez anotaciones fueron líneas de avance de `cargo`. El filtro
+ahora las excluye.
 
 Sabe cuándo **no** puede fiarse de sí misma: si la pestaña pasa a segundo plano o
 se apaga la pantalla, el navegador deja de dibujar, y entonces dice que la medida
