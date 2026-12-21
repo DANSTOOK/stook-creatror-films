@@ -204,8 +204,14 @@ export function TitleBar({
     <header
       data-testid="title-bar"
       data-active={active}
-      className="app-drag relative flex h-11 shrink-0 items-center gap-1 bg-panel-950 pl-2"
+      className="app-drag relative flex shrink-0 items-center gap-1 bg-panel-950 pl-2"
       style={{
+        // h-11 as it always was, plus whatever the status bar takes on top of
+        // it: on Android the page runs under that bar, and the menu button
+        // used to end up behind the clock. 0 in a desktop window, so there the
+        // bar is the same 44px it has always been.
+        height: 'calc(2.75rem + var(--safe-top))',
+        paddingTop: 'var(--safe-top)',
         // The caption buttons' room: whatever the overlay leaves to the page.
         paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px)',
       }}

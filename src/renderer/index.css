@@ -236,6 +236,25 @@
     --hairline: rgb(255 255 255 / 0.08);
   }
 
+  /*
+    Lo que las barras del sistema se quedan por cada lado.
+
+    En una ventana de escritorio valen 0 y no cambian nada. En Android la
+    página va a pantalla completa por debajo de la barra de estado y de la de
+    navegación, así que lo que quede ahí no se ve ni se toca. Medido en un
+    SM-S948B: 40px arriba y 48px abajo, los lados a 0 en vertical.
+
+    Variables y no `env()` suelto a propósito: así una prueba puede darles un
+    valor y comprobar que la interfaz se aparta de verdad, cosa que con
+    `env()` no se puede hacer desde la página.
+  */
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+
   @media (pointer: coarse) {
     :root {
       --control-h-dense: 40px;

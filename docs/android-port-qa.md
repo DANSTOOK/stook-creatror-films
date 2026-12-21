@@ -719,6 +719,57 @@ En la primera, el reloj se come la fila «Rojo sin saturación» y la barra de
 navegación tapa el JSON. En la segunda, el título empieza donde tiene que
 empezar.
 
+#### Lo que salió de la Fase 0, hecho (21 dic 2026)
+
+Tres cosas salieron de medir, y dos están hechas y probadas en esta rama.
+
+**1. Las barras de Android, en el editor de verdad.** No solo en la sonda: la
+fila de pestañas del teléfono vive justo donde Android pinta la barra de
+navegación, y la barra de título justo bajo la de estado. Ahora el editor lee
+cuatro variables —`--safe-top`, `--safe-bottom`, `--safe-left`,
+`--safe-right`— que valen `env(safe-area-inset-*)` y **0 en cualquier ventana
+de escritorio**.
+
+Variables y no `env()` suelto a propósito: con `env()` una prueba no puede
+fingir las barras, y esto había que probarlo. El paso 13 de `touch.mjs` les da
+los valores **medidos en el aparato** (40 arriba, 48 abajo) y comprueba que la
+fila de pestañas se aparta los 48 **sin perder los 48 dp de diana** —acaba en
+790 de 844— que la barra de título crece de 44 a 84 y el botón del menú empieza
+en 48, y que **con las barras a 0 nada se mueve**: 44 px y 0 de hueco, como
+siempre.
+
+**2. Los shaders, donde no hay compilación en paralelo.** El Adreno 840 **no
+tiene `KHR_parallel_shader_compile`**, y eso no era un detalle: `compileNext`
+pedía **seis programas por fotograma**. Con la extensión, pedirlos es gratis
+—el driver compila de fondo y el fotograma solo pregunta—; sin ella, cada
+pregunta es un enlace que bloquea, unos 130 ms, y seis en el mismo fotograma
+son **casi un segundo con la ventana congelada** justo al abrir el panel de
+transiciones. Ahora el número sale de `compileBatchSize(parallel)`: seis donde
+el driver compila de fondo, **uno** donde no. Una congelación se convierte en
+unos pocos fotogramas lentos.
+
+**3. La carga suelta del vsync: no se pudo, y esto es lo que se aprendió.**
+La idea era repetir el minuto de la prueba 5 sin `requestAnimationFrame`, para
+medir a plena carga en vez de contra el techo de 120 Hz. Se escribió, y se tiró.
+
+El instrumento no sirve. La forma evidente de medir trabajo terminado es
+dibujar N veces y llamar a `gl.finish()`, que por norma no vuelve hasta que la
+GPU ha acabado. Medido aquí: **4096 pasadas completas a 1080p en 0,5 ms**. Eso
+son 17 Tpíxel/s, que no los hace ninguna GPU de este mundo. `finish()` **no
+espera**, y encima nada lee el framebuffer, así que el driver puede tirar el
+trabajo entero. Dos reescrituras después —primero contando envíos en ventanas
+de 40 ms, luego con bloques calibrados— los tramos seguían saliendo
+`16471 → 294,9 → 6050 → 6046 → 5617` y el veredicto llegó a imprimir una caída
+del **−1805 %**. Un indicador que miente con aplomo es peor que no tenerlo, así
+que la prueba 6 se quitó de la sonda.
+
+Lo que haría falta es un instrumento de verdad:
+`EXT_disjoint_timer_query_webgl2`, que mide tiempo de GPU en lugar de tiempo de
+reloj. **Está presente en este escritorio**; en Android no se pudo comprobar
+—el teléfono estaba en uso— y Chrome lo suele capar. La alternativa es medir un
+ciclo de exportación real, con su decodificación y su codificación. Las dos
+cosas son trabajo de la Fase 1 con el motor de verdad, no de una página suelta.
+
 ### Fase 1 — Tableta apaisada (la fruta madura)
 
 Objetivo: tableta de 10" en *Expanded*, donde la interfaz actual casi vale.

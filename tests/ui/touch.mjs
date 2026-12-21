@@ -22,7 +22,9 @@ import { _electron as electron } from 'playwright';
  *   6. in the viewer, a finger drags a title about;
  *   7. the "+" that puts a clip on the timeline can be seen by a finger, which
  *      is the only way in: a drag from the media panel never fires for touch;
- *   8. nothing in the page's errors or the app's log.
+ *   8. the phone's tab row and the title bar keep clear of Android's own
+ *      status and navigation bars, instead of sitting under them;
+ *   9. nothing in the page's errors or the app's log.
  *
  * Writes only into its own work folder. Needs a build (npm run build). The window is never shown.
  */
@@ -462,6 +464,51 @@ async function main() {
     const clipsAfter = await window.evaluate(() => Object.keys(window.__scfStore.getState().project.clips).length);
     check('and a finger on it does put the clip on the timeline', clipsAfter === clipsBefore + 1, `${clipsBefore} -> ${clipsAfter} clips`);
 
+
+    /* 13. Donde Android pone sus barras ------------------------------------------------------- */
+    console.log('13. the room Android\'s own bars take');
+    // Las medidas son las del aparato real (SM-S948B): 40 arriba, 48 abajo.
+    // Aquí se dan a mano porque env(safe-area-inset-*) no se puede fingir
+    // desde la página, y por eso la interfaz las lee a través de variables.
+    await window.setViewportSize({ width: 390, height: 844 });
+    await window.waitForTimeout(350);
+    const barras = await window.evaluate(() => {
+      const mide = () => {
+        const tabs = document.querySelector('[data-testid="phone-tabs"]');
+        const bar = document.querySelector('[data-testid="title-bar"]');
+        const botones = [...document.querySelectorAll('[data-testid^="phone-tab-"]')];
+        const menu = document.querySelector('[data-testid="app-menu-button"]');
+        return {
+          altoBarra: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+          menuDesdeArriba: menu ? Math.round(menu.getBoundingClientRect().top) : -1,
+          huecoAbajo: tabs ? Math.round(parseFloat(getComputedStyle(tabs).paddingBottom)) : -1,
+          ultimoBoton: botones.length ? Math.round(botones[botones.length - 1].getBoundingClientRect().bottom) : -1,
+          altoBoton: botones.length ? Math.round(Math.min(...botones.map((b) => b.getBoundingClientRect().height))) : 0,
+          cuantos: botones.length,
+          ventana: window.innerHeight,
+        };
+      };
+      const sin = mide();
+      const raiz = document.documentElement;
+      raiz.style.setProperty('--safe-top', '40px');
+      raiz.style.setProperty('--safe-bottom', '48px');
+      const con = mide();
+      raiz.style.removeProperty('--safe-top');
+      raiz.style.removeProperty('--safe-bottom');
+      return { sin, con, vuelta: mide() };
+    });
+    check('the tab row carries the navigation bar underneath it, not behind it',
+      barras.con.huecoAbajo === 48 && barras.con.ultimoBoton <= barras.con.ventana - 48 && barras.con.cuantos === 3,
+      `hueco ${barras.con.huecoAbajo}px, los botones acaban en ${barras.con.ultimoBoton} de ${barras.con.ventana}`);
+    check('and the 48dp target survives the room given to the bar',
+      barras.con.altoBoton >= 48,
+      `el más bajo de ${barras.con.cuantos}: ${barras.con.altoBoton}px`);
+    check('the title bar grows by the status bar instead of hiding under it',
+      barras.con.altoBarra === barras.sin.altoBarra + 40 && barras.con.menuDesdeArriba >= 40,
+      `barra ${barras.sin.altoBarra} -> ${barras.con.altoBarra}px, el menú empieza en ${barras.con.menuDesdeArriba}`);
+    check('and with no bars - every desktop window - nothing moved at all',
+      barras.sin.altoBarra === 44 && barras.sin.huecoAbajo === 0 && barras.vuelta.altoBarra === 44 && barras.vuelta.huecoAbajo === 0,
+      `sin barras: barra ${barras.sin.altoBarra}px, hueco ${barras.sin.huecoAbajo}px; al quitarlas ${barras.vuelta.altoBarra}/${barras.vuelta.huecoAbajo}`);
 
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {

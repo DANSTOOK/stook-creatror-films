@@ -103,6 +103,21 @@ export function setShaderParam(gl: WebGL2RenderingContext, program: GLProgram, p
 }
 
 /**
+ * How many programs to ask the driver for at once.
+ *
+ * With KHR_parallel_shader_compile the driver does them in the background and
+ * asking is free, so several at a time just fills its queue. Without it -
+ * every Android device measured so far - each one is a blocking link, and six
+ * of them land in the same frame: about 130 ms each, so the frame that opens
+ * the Transitions panel freezes for most of a second. One at a time turns one
+ * freeze into a handful of slow frames, which is the difference between
+ * "broken" and "loading".
+ */
+export function compileBatchSize(parallel: boolean): number {
+  return parallel ? 6 : 1;
+}
+
+/**
  * The compiled program of each shader transition, made the first time one
  * is needed and kept for the life of the context. The compositor has one
  * set, the library's thumbnails another, each on its own context.
@@ -111,10 +126,23 @@ export class ShaderTransitionPrograms {
   private readonly programs = new Map<string, GLProgram>();
   private readonly failed = new Set<string>();
 
+  /**
+   * Whether the driver compiles in the background
+   * (KHR_parallel_shader_compile). When it does not, `prepare()` is not a
+   * question but a wait, and whoever drives it has to ask for fewer at a time
+   * - see `compileBatchSize`.
+   *
+   * Measured on an Adreno 840 with Android 17: the extension is **absent**,
+   * and it is absent on a good part of Android. On this desktop it is there.
+   */
+  readonly parallel: boolean;
+
   constructor(
     private readonly gl: WebGL2RenderingContext,
     private readonly vertexSource: string,
-  ) {}
+  ) {
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile') !== null;
+  }
 
   /** Whether `id` has been compiled already: a first use is a compile. */
   has(id: string): boolean {

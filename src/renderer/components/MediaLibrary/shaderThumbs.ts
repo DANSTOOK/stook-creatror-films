@@ -1,4 +1,4 @@
-import { ShaderTransitionPrograms } from '@renderer/fx/transitions/shaders';
+import { compileBatchSize, ShaderTransitionPrograms } from '@renderer/fx/transitions/shaders';
 import { shaderTransition } from '@renderer/fx/transitions/catalog';
 import { FULLSCREEN_MATRIX, type GLProgram } from '@renderer/engine/GLProgram';
 import { cancelFrame, requestFrame } from '@renderer/timing/animationFrame';
@@ -132,14 +132,15 @@ function vaoFor(state: Thumbs, program: GLProgram): WebGLVertexArrayObject | nul
 const waiting: Array<{ id: string; done(): void }> = [];
 let pump = 0;
 
-/** How many programs the driver is asked to compile at once. */
-const IN_FLIGHT = 6;
-
 function compileNext(): void {
   pump = 0;
   const programs = setUp()?.programs;
+  // Six at a time where the driver compiles in the background, one where it
+  // does not: there every ask is a blocking link, and six in a frame is most
+  // of a second with the window frozen.
+  const inFlight = compileBatchSize(programs?.parallel ?? true);
   // The first few in the queue are started (or asked again); those done leave it.
-  for (let index = 0; index < Math.min(IN_FLIGHT, waiting.length); ) {
+  for (let index = 0; index < Math.min(inFlight, waiting.length); ) {
     const entry = waiting[index];
     if (!programs || programs.prepare(entry.id)) {
       waiting.splice(index, 1);
