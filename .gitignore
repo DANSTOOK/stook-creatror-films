@@ -41,3 +41,4 @@ build/downloads/
 # files once, which is why they are named here.
 .pkg-*/
 release/
+dist-android

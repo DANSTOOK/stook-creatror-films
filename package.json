@@ -96,7 +96,8 @@
     "test:bench:aac-priming": "node ./tests/bench/aac-priming.mjs",
     "dist:dir": "npm run build && node ./node_modules/electron-builder/cli.js --dir",
     "release": "node ./scripts/release.mjs",
-    "rollback": "node ./scripts/rollback.mjs"
+    "rollback": "node ./scripts/rollback.mjs",
+    "build:android": "vite build --config vite.config.android.ts"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",

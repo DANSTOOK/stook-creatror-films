@@ -6,6 +6,20 @@
       "runtimeExecutable": "scripts\\node.cmd",
       "runtimeArgs": ["./node_modules/vite/bin/vite.js", "preview", "--port", "5274", "--strictPort"],
       "port": 5274
+    },
+    {
+      "name": "filmora-android-preview",
+      "runtimeExecutable": "scripts\\node.cmd",
+      "runtimeArgs": [
+        "./node_modules/vite/bin/vite.js",
+        "preview",
+        "--config",
+        "vite.config.android.ts",
+        "--port",
+        "5275",
+        "--strictPort"
+      ],
+      "port": 5275
     }
   ]
 }

@@ -74,3 +74,33 @@ for (const c of canales.filter((x) => x.cubo === 'apagar')) off.set(c.prefijo, (
 for (const [p, n] of [...off].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(3)}  ${p}:`);
 
 writeFileSync(root + 'docs/android-ipc-inventory.json', JSON.stringify(canales, null, 2));
+
+/*
+  Y el mismo reparto como módulo de TypeScript, que es lo que lee el puente de
+  Android en src/android/bridge.ts. Se genera en vez de escribirse a mano para
+  que no haya dos listas que puedan discrepar: el inventario manda.
+*/
+const lineas = canales
+  .map((c) => `  ${c.clave}: '${c.cubo}',`)
+  .join('\n');
+writeFileSync(
+  root + 'src/android/reparto.generated.ts',
+  `/*
+ * GENERADO por tools/android-port/clasifica-ipc.mjs. No se edita a mano.
+ *
+ * Para cada miembro de FilmoraApi, en qué montón cayó al contar los 166
+ * canales contra lo que la Fase 1 promete entregar:
+ *
+ *   nucleo - hace falta y se puede hacer aquí dentro.
+ *   nativo - hace falta y el WebView no lo sustituye: falta escribirlo.
+ *   apagar - la Fase 1 no lo promete.
+ */
+export type Monton = 'nucleo' | 'nativo' | 'apagar';
+
+export const REPARTO: Readonly<Record<string, Monton>> = {
+${lineas}
+};
+`,
+  'utf8',
+);
+console.log('\nescrito src/android/reparto.generated.ts');

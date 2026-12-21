@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      viewport-fit=cover es lo que hace que env(safe-area-inset-*) valga algo:
+      sin él Android recorta la página a la zona segura y las variables salen 0.
+      Medido en la sonda de la Fase 0, donde faltaba justo lo contrario.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <title>STOOK CREATOR FILMS</title>
+  </head>
+  <body class="bg-panel-950 text-slate-200 antialiased overflow-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/android/main.ts"></script>
+  </body>
+</html>
