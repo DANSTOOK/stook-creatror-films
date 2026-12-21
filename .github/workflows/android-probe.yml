@@ -139,8 +139,29 @@ jobs:
             exit 1
           fi
 
-      - name: Dónde quedó
-        run: find tools/android-probe/src-tauri/gen/android -name '*.apk' -print -exec ls -la {} +
+      # En la página de la ejecución, para quien venga a descargarlo: cuál
+      # instalar. Y como anotaciones, que son lo único legible desde fuera sin
+      # autenticación, igual que los errores.
+      - name: Qué APK instalar
+        run: |
+          {
+            echo "## El APK de la sonda"
+            echo
+            echo "Es de **depuración**, firmado con la clave de depuración de Android."
+            echo "Sirve para medir en un aparato propio; no es una versión para distribuir."
+            echo
+            echo "En un móvil o tableta de hoy, instala el de **arm64**."
+            echo
+            echo "| Archivo | Tamaño |"
+            echo "|---|---:|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          find tools/android-probe/src-tauri/gen/android -name '*.apk' -printf '%f\t%s\n' \
+            | sort \
+            | while IFS=$'\t' read -r name size; do
+                mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
+                echo "| \`$name\` | ${mb} MB |" >> "$GITHUB_STEP_SUMMARY"
+                echo "::notice::${name} — ${mb} MB"
+              done
 
       - uses: actions/upload-artifact@v4
         with:
