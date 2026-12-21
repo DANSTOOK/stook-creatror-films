@@ -1,14 +1,13 @@
 {
   "name": "android-probe",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "La sonda de Fase 0: una página que mide el aparato, y su APK.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "tauri": "tauri",
+    "copy-page": "node copy-page.mjs"
   },
-  "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "@tauri-apps/cli": "^2.13.1"
