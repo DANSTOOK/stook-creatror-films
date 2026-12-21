@@ -63,16 +63,40 @@ jobs:
         working-directory: tools/android-probe
         run: npx tauri android init
 
-      # Se lee de lo generado en vez de fijarlo: la plantilla de Tauri decide la
-      # versión (hoy AGP 9.5.2 y compileSdk 37) y un número a mano aquí se queda
-      # viejo en silencio, que es como falló la ejecución #1 - instalaba el 35.
-      - name: La plataforma que pide el proyecto
+      # Nada de números a mano aquí: los dos extremos se leen en su sitio.
+      #
+      # La plantilla de Tauri pide hoy compileSdk 37, pero la plataforma 37 NO
+      # está publicada - la más alta en el repositorio de Google es la 36, y de
+      # la 37 solo hay build-tools. Así falló la ejecución #3. Cuando se publique
+      # dejará de hacer falta bajarla, y esto se dará cuenta solo.
+      - name: La plataforma que pide el proyecto, o la más nueva que exista
         working-directory: tools/android-probe
         run: |
-          sdk=$(grep -oE 'compileSdk *= *[0-9]+' src-tauri/gen/android/app/build.gradle.kts | grep -oE '[0-9]+')
-          if [ -z "$sdk" ]; then echo "::error::no se pudo leer compileSdk del proyecto generado"; exit 1; fi
-          echo "compileSdk del proyecto: $sdk"
-          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-$sdk" "build-tools;$sdk.0.0"
+          app=src-tauri/gen/android/app/build.gradle.kts
+          sdkm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          want=$(grep -oE 'compileSdk *= *[0-9]+' "$app" | grep -oE '[0-9]+' | head -1)
+          [ -n "$want" ] || { echo "::error::no se pudo leer compileSdk de $app"; exit 1; }
+
+          have=$("$sdkm" --list 2>/dev/null \
+            | grep -oE 'platforms;android-[0-9]+' \
+            | grep -oE '[0-9]+$' | sort -n | tail -1)
+          [ -n "$have" ] || { echo "::error::el sdkmanager no lista ninguna plataforma"; exit 1; }
+
+          echo "la plantilla pide $want; la más alta publicada es $have"
+          use=$want
+          if [ "$want" -gt "$have" ]; then
+            use=$have
+            echo "::warning::platforms;android-$want no existe todavía; se compila contra la $use"
+            sed -i "s/compileSdk = $want/compileSdk = $use/" "$app"
+          fi
+
+          bt=$("$sdkm" --list 2>/dev/null \
+            | grep -oE "build-tools;$use\.[0-9]+\.[0-9]+" \
+            | sort -V | tail -1)
+          [ -n "$bt" ] || bt="build-tools;$use.0.0"
+          echo "compilando contra android-$use con $bt"
+          echo "y" | "$sdkm" --install "platforms;android-$use" "$bt"
 
       # El log completo de una ejecución solo se descarga con autenticación, así
       # que si falla, las líneas de error se publican como anotaciones: eso sí se
