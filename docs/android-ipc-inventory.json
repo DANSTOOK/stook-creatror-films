@@ -1,0 +1,2146 @@
+[
+  {
+    "clave": "openMedia",
+    "nombre": "dialog:open-media",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "openMediaFolder",
+    "nombre": "dialog:open-media-folder",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "registerDroppedFiles",
+    "nombre": "drop:register-files",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Arrastrar archivos desde el escritorio no existe en un teléfono.",
+    "prefijo": "drop"
+  },
+  {
+    "clave": "registerDroppedFolders",
+    "nombre": "drop:register-folders",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Arrastrar archivos desde el escritorio no existe en un teléfono.",
+    "prefijo": "drop"
+  },
+  {
+    "clave": "mediaUrl",
+    "nombre": "media:url",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Es el protocolo media:// que sirve cada archivo al pintor: sin esto no se ve nada.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "extractAudio",
+    "nombre": "media:extract-audio",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "detectSilences",
+    "nombre": "media:detect-silences",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "detectScenes",
+    "nombre": "media:detect-scenes",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Detección de escenas: fuera de la Fase 1.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "detectBeats",
+    "nombre": "media:detect-beats",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Detección de ritmo: fuera de la Fase 1.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "saveStill",
+    "nombre": "media:save-still",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Exportar un fotograma suelto no está en la Fase 1.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "saveSticker",
+    "nombre": "media:save-sticker",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Lo mismo.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "photosSearch",
+    "nombre": "photos:search",
+    "registradoEn": [
+      "src/main/ipc/photos.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "La fototeca del sistema es otro proveedor en Android.",
+    "prefijo": "photos"
+  },
+  {
+    "clave": "photosFetch",
+    "nombre": "photos:fetch",
+    "registradoEn": [
+      "src/main/ipc/photos.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "La fototeca del sistema es otro proveedor en Android.",
+    "prefijo": "photos"
+  },
+  {
+    "clave": "animSaveLottie",
+    "nombre": "anim:save-lottie",
+    "registradoEn": [
+      "src/main/ipc/photos.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Importar y guardar Lottie no está en lo que promete la Fase 1.",
+    "prefijo": "anim"
+  },
+  {
+    "clave": "animOpenLottie",
+    "nombre": "anim:open-lottie",
+    "registradoEn": [
+      "src/main/ipc/photos.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Importar y guardar Lottie no está en lo que promete la Fase 1.",
+    "prefijo": "anim"
+  },
+  {
+    "clave": "saveSound",
+    "nombre": "media:save-sound",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Fuera.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "findSound",
+    "nombre": "media:find-sound",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Buscador de sonidos: fuera.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "trackObject",
+    "nombre": "media:track-object",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Seguimiento de objetos: fuera.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "openProject",
+    "nombre": "dialog:open-project",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "projectsList",
+    "nombre": "projects:list",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsOpenRecent",
+    "nombre": "projects:open-recent",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsForget",
+    "nombre": "projects:forget",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsRename",
+    "nombre": "projects:rename",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [
+      "src/renderer/components/TitleBar/ProjectNameField.tsx"
+    ],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsDefaultFolder",
+    "nombre": "projects:default-folder",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsChooseFolder",
+    "nombre": "projects:choose-folder",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsCreate",
+    "nombre": "projects:create",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsSave",
+    "nombre": "projects:save",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsRecord",
+    "nombre": "projects:record",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsBackups",
+    "nombre": "projects:backups",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsBackupRead",
+    "nombre": "projects:backup-read",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsRecoveryWrite",
+    "nombre": "projects:recovery-write",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsRecoveryRead",
+    "nombre": "projects:recovery-read",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "projectsRecoveryClear",
+    "nombre": "projects:recovery-clear",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Guardar el proyecto es escribir en disco: SAF, o la carpeta privada de la app.",
+    "prefijo": "projects"
+  },
+  {
+    "clave": "proxiesFind",
+    "nombre": "proxies:find",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Los proxies son ffmpeg de fondo; la Fase 1 edita el original.",
+    "prefijo": "proxies"
+  },
+  {
+    "clave": "proxiesBuild",
+    "nombre": "proxies:build",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Los proxies son ffmpeg de fondo; la Fase 1 edita el original.",
+    "prefijo": "proxies"
+  },
+  {
+    "clave": "playableCopy",
+    "nombre": "media:playable-copy",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "playableProgress",
+    "nombre": "media:playable-progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "proxiesCancel",
+    "nombre": "proxies:cancel",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Los proxies son ffmpeg de fondo; la Fase 1 edita el original.",
+    "prefijo": "proxies"
+  },
+  {
+    "clave": "proxiesClear",
+    "nombre": "proxies:clear",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Los proxies son ffmpeg de fondo; la Fase 1 edita el original.",
+    "prefijo": "proxies"
+  },
+  {
+    "clave": "proxiesUsage",
+    "nombre": "proxies:usage",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Los proxies son ffmpeg de fondo; la Fase 1 edita el original.",
+    "prefijo": "proxies"
+  },
+  {
+    "clave": "proxiesProgress",
+    "nombre": "proxies:progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Los proxies son ffmpeg de fondo; la Fase 1 edita el original.",
+    "prefijo": "proxies"
+  },
+  {
+    "clave": "contentPeaks",
+    "nombre": "content:peaks",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Picos y miniaturas de la línea de tiempo: el trabajo es cálculo, puede vivir en el pintor o en un worker.",
+    "prefijo": "content"
+  },
+  {
+    "clave": "relinkPick",
+    "nombre": "relink:pick",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Volver a encontrar un archivo perdido es recorrer el almacenamiento.",
+    "prefijo": "relink"
+  },
+  {
+    "clave": "relinkFind",
+    "nombre": "relink:find",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Volver a encontrar un archivo perdido es recorrer el almacenamiento.",
+    "prefijo": "relink"
+  },
+  {
+    "clave": "relinkApply",
+    "nombre": "relink:apply",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Volver a encontrar un archivo perdido es recorrer el almacenamiento.",
+    "prefijo": "relink"
+  },
+  {
+    "clave": "contentThumbs",
+    "nombre": "content:thumbs",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Picos y miniaturas de la línea de tiempo: el trabajo es cálculo, puede vivir en el pintor o en un worker.",
+    "prefijo": "content"
+  },
+  {
+    "clave": "videoFrameTimes",
+    "nombre": "media:video-frame-times",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "documentState",
+    "nombre": "app:document-state",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "setAppearance",
+    "nombre": "app:set-appearance",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "clipboardWrite",
+    "nombre": "app:clipboard-write",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "templatesList",
+    "nombre": "templates:list",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Plantillas: leer y escribir JSON en la carpeta privada.",
+    "prefijo": "templates"
+  },
+  {
+    "clave": "cloudBackupState",
+    "nombre": "cloud-backup:state",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Copia en la nube: fuera de la Fase 1.",
+    "prefijo": "cloud-backup"
+  },
+  {
+    "clave": "logWrite",
+    "nombre": "log:write",
+    "registradoEn": [
+      "src/main/logging/logIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Escribir el registro en la carpeta privada de la app no necesita permisos.",
+    "prefijo": "log"
+  },
+  {
+    "clave": "logState",
+    "nombre": "log:state",
+    "registradoEn": [
+      "src/main/logging/logIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Escribir el registro en la carpeta privada de la app no necesita permisos.",
+    "prefijo": "log"
+  },
+  {
+    "clave": "logReport",
+    "nombre": "log:report",
+    "registradoEn": [
+      "src/main/logging/logIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Escribir el registro en la carpeta privada de la app no necesita permisos.",
+    "prefijo": "log"
+  },
+  {
+    "clave": "logOpen",
+    "nombre": "log:open",
+    "registradoEn": [
+      "src/main/logging/logIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Escribir el registro en la carpeta privada de la app no necesita permisos.",
+    "prefijo": "log"
+  },
+  {
+    "clave": "cloudBackupChoose",
+    "nombre": "cloud-backup:choose",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Copia en la nube: fuera de la Fase 1.",
+    "prefijo": "cloud-backup"
+  },
+  {
+    "clave": "cloudBackupSet",
+    "nombre": "cloud-backup:set",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Copia en la nube: fuera de la Fase 1.",
+    "prefijo": "cloud-backup"
+  },
+  {
+    "clave": "cloudBackupNow",
+    "nombre": "cloud-backup:now",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Copia en la nube: fuera de la Fase 1.",
+    "prefijo": "cloud-backup"
+  },
+  {
+    "clave": "cloudBackupOpen",
+    "nombre": "cloud-backup:open",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Copia en la nube: fuera de la Fase 1.",
+    "prefijo": "cloud-backup"
+  },
+  {
+    "clave": "templateSave",
+    "nombre": "templates:save",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Plantillas: leer y escribir JSON en la carpeta privada.",
+    "prefijo": "templates"
+  },
+  {
+    "clave": "templateRead",
+    "nombre": "templates:read",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Plantillas: leer y escribir JSON en la carpeta privada.",
+    "prefijo": "templates"
+  },
+  {
+    "clave": "templateDelete",
+    "nombre": "templates:delete",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Plantillas: leer y escribir JSON en la carpeta privada.",
+    "prefijo": "templates"
+  },
+  {
+    "clave": "saveBeforeClose",
+    "nombre": "app:save-before-close",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/index.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "closeAfterSave",
+    "nombre": "app:close-after-save",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "menuCommand",
+    "nombre": "app:menu-command",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/appMenu.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "menuState",
+    "nombre": "app:menu-state",
+    "registradoEn": [
+      "src/main/appMenu.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "editText",
+    "nombre": "app:edit-text",
+    "registradoEn": [
+      "src/main/appMenu.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "appMenuModel",
+    "nombre": "app:menu-model",
+    "registradoEn": [
+      "src/main/appMenu.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "appMenuInvoke",
+    "nombre": "app:menu-invoke",
+    "registradoEn": [
+      "src/main/appMenu.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "windowFullScreen",
+    "nombre": "app:window-full-screen",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "focusPanelWindow",
+    "nombre": "app:focus-panel-window",
+    "registradoEn": [
+      "src/main/index.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "openLut",
+    "nombre": "dialog:open-lut",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "saveProjectAs",
+    "nombre": "dialog:save-project-as",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "chooseExportPath",
+    "nombre": "dialog:choose-export-path",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "chooseExportFolder",
+    "nombre": "dialog:choose-export-folder",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "resolveExportTarget",
+    "nombre": "export:resolve-target",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "defaultExportFolder",
+    "nombre": "export:default-folder",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "chooseThumbnail",
+    "nombre": "dialog:choose-thumbnail",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Elegir archivos en Android es el SAF, no un cuadro de diálogo de escritorio.",
+    "prefijo": "dialog"
+  },
+  {
+    "clave": "writeThumbnail",
+    "nombre": "export:write-thumbnail",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "readFile",
+    "nombre": "fs:read-file",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Leer y escribir en el almacenamiento del usuario pasa por el SAF.",
+    "prefijo": "fs"
+  },
+  {
+    "clave": "readTextFile",
+    "nombre": "fs:read-text-file",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Leer y escribir en el almacenamiento del usuario pasa por el SAF.",
+    "prefijo": "fs"
+  },
+  {
+    "clave": "writeTextFile",
+    "nombre": "fs:write-text-file",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Leer y escribir en el almacenamiento del usuario pasa por el SAF.",
+    "prefijo": "fs"
+  },
+  {
+    "clave": "probeMedia",
+    "nombre": "media:probe",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "detectEncoders",
+    "nombre": "export:detect-encoders",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "gpuReport",
+    "nombre": "gpu:report",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "En Android no hay preferencia de GPU que elegir: se responde con lo que haya y basta.",
+    "prefijo": "gpu"
+  },
+  {
+    "clave": "setGpuPreference",
+    "nombre": "gpu:set-preference",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "En Android no hay preferencia de GPU que elegir: se responde con lo que haya y basta.",
+    "prefijo": "gpu"
+  },
+  {
+    "clave": "relaunch",
+    "nombre": "app:relaunch",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "El armazón: estado del documento, apariencia, portapapeles, cerrar guardando, menú.",
+    "prefijo": "app"
+  },
+  {
+    "clave": "writeExportAudio",
+    "nombre": "export:write-audio",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportAudioOpen",
+    "nombre": "export:audio-open",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportAudioAppend",
+    "nombre": "export:audio-append",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportAudioClose",
+    "nombre": "export:audio-close",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportTempVideo",
+    "nombre": "export:temp-video",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "denoiseAudio",
+    "nombre": "media:denoise-audio",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "stabilizeVideo",
+    "nombre": "media:stabilize-video",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "stabilizeProgress",
+    "nombre": "media:stabilize-progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "saveRecording",
+    "nombre": "media:save-recording",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "captureSources",
+    "nombre": "capture:sources",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Grabar la pantalla es MediaProjection. Fase 3.",
+    "prefijo": "capture"
+  },
+  {
+    "clave": "liveStart",
+    "nombre": "live:start",
+    "registradoEn": [
+      "src/main/live/liveIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Directo y RTMP: fuera, dicho ya en §5.",
+    "prefijo": "live"
+  },
+  {
+    "clave": "liveWrite",
+    "nombre": "live:write",
+    "registradoEn": [
+      "src/main/live/liveIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Directo y RTMP: fuera, dicho ya en §5.",
+    "prefijo": "live"
+  },
+  {
+    "clave": "liveStop",
+    "nombre": "live:stop",
+    "registradoEn": [
+      "src/main/live/liveIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Directo y RTMP: fuera, dicho ya en §5.",
+    "prefijo": "live"
+  },
+  {
+    "clave": "liveRecordPath",
+    "nombre": "live:record-path",
+    "registradoEn": [
+      "src/main/live/liveIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Directo y RTMP: fuera, dicho ya en §5.",
+    "prefijo": "live"
+  },
+  {
+    "clave": "liveStatus",
+    "nombre": "live:status",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Directo y RTMP: fuera, dicho ya en §5.",
+    "prefijo": "live"
+  },
+  {
+    "clave": "saveScreenRecording",
+    "nombre": "capture:save",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Grabar la pantalla es MediaProjection. Fase 3.",
+    "prefijo": "capture"
+  },
+  {
+    "clave": "compoundTarget",
+    "nombre": "compound:target",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nucleo",
+    "razon": "Un canal suelto del editor.",
+    "prefijo": "compound"
+  },
+  {
+    "clave": "alignBySound",
+    "nombre": "media:align-by-sound",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Servir el medio al pintor y analizarlo (silencios, escenas, picos) es ffmpeg y protocolo propio.",
+    "prefijo": "media"
+  },
+  {
+    "clave": "captureStopShortcut",
+    "nombre": "capture:stop-shortcut",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Grabar la pantalla es MediaProjection. Fase 3.",
+    "prefijo": "capture"
+  },
+  {
+    "clave": "captureStopPressed",
+    "nombre": "capture:stop-pressed",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Grabar la pantalla es MediaProjection. Fase 3.",
+    "prefijo": "capture"
+  },
+  {
+    "clave": "exportDeliver",
+    "nombre": "export:deliver",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportStart",
+    "nombre": "export:start",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportFrame",
+    "nombre": "export:frame",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportFinish",
+    "nombre": "export:finish",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportCancel",
+    "nombre": "export:cancel",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportProgress",
+    "nombre": "export:progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportShowInFolder",
+    "nombre": "export:show-in-folder",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "exportPlay",
+    "nombre": "export:play",
+    "registradoEn": [
+      "src/main/ipc/fileSystem.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "nativo",
+    "razon": "Hoy es ffmpeg. En el teléfono hay codificador por hardware por WebCodecs (medido), pero escribir el archivo y mezclar siguen siendo nativos.",
+    "prefijo": "export"
+  },
+  {
+    "clave": "youtubeStatus",
+    "nombre": "youtube:status",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeConfigure",
+    "nombre": "youtube:configure",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeForgetClient",
+    "nombre": "youtube:forget-client",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeSignIn",
+    "nombre": "youtube:sign-in",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeCancelSignIn",
+    "nombre": "youtube:cancel-sign-in",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeSignOut",
+    "nombre": "youtube:sign-out",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeUpload",
+    "nombre": "youtube:upload",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeCancelUpload",
+    "nombre": "youtube:cancel-upload",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeProgress",
+    "nombre": "youtube:progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "youtubeOpenStudio",
+    "nombre": "youtube:open-studio",
+    "registradoEn": [
+      "src/main/youtube/youtubeIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Publicar en YouTube no es editar.",
+    "prefijo": "youtube"
+  },
+  {
+    "clave": "captionsStatus",
+    "nombre": "captions:status",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsModelDownload",
+    "nombre": "captions:model-download",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsModelCancel",
+    "nombre": "captions:model-cancel",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsModelImport",
+    "nombre": "captions:model-import",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsModelDelete",
+    "nombre": "captions:model-delete",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsModelProgress",
+    "nombre": "captions:model-progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsAudioOpen",
+    "nombre": "captions:audio-open",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsAudioAppend",
+    "nombre": "captions:audio-append",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsAudioClose",
+    "nombre": "captions:audio-close",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsTranscribe",
+    "nombre": "captions:transcribe",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsCancel",
+    "nombre": "captions:cancel",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsProgress",
+    "nombre": "captions:progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsOpenFile",
+    "nombre": "captions:open-file",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsSaveFile",
+    "nombre": "captions:save-file",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsWriteSidecar",
+    "nombre": "captions:write-sidecar",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "captionsWriteTemp",
+    "nombre": "captions:write-temp",
+    "registradoEn": [
+      "src/main/subtitles/subtitlesIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Whisper entero, con su descarga de modelos. Fase 3.",
+    "prefijo": "captions"
+  },
+  {
+    "clave": "ttsStatus",
+    "nombre": "tts:status",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsVoiceDownload",
+    "nombre": "tts:voice-download",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsVoiceCancel",
+    "nombre": "tts:voice-cancel",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsVoiceDelete",
+    "nombre": "tts:voice-delete",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsVoiceProgress",
+    "nombre": "tts:voice-progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsPreview",
+    "nombre": "tts:preview",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsGenerate",
+    "nombre": "tts:generate",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsCancel",
+    "nombre": "tts:cancel",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsAzureSave",
+    "nombre": "tts:azure-save",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsAzureForget",
+    "nombre": "tts:azure-forget",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsAzureCheck",
+    "nombre": "tts:azure-check",
+    "registradoEn": [
+      "src/main/tts/ttsIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "ttsProgress",
+    "nombre": "tts:progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Las voces, con su descarga de modelos. Fase 3.",
+    "prefijo": "tts"
+  },
+  {
+    "clave": "mattesStatus",
+    "nombre": "mattes:status",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesModelDownload",
+    "nombre": "mattes:model-download",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesModelCancel",
+    "nombre": "mattes:model-cancel",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesModelProgress",
+    "nombre": "mattes:model-progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesFind",
+    "nombre": "mattes:find",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesBuild",
+    "nombre": "mattes:build",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesCancel",
+    "nombre": "mattes:cancel",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesDelete",
+    "nombre": "mattes:delete",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesProgress",
+    "nombre": "mattes:progress",
+    "registradoEn": [],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesPartial",
+    "nombre": "mattes:partial",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesModelDelete",
+    "nombre": "mattes:model-delete",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  },
+  {
+    "clave": "mattesClearCache",
+    "nombre": "mattes:clear-cache",
+    "registradoEn": [
+      "src/main/matting/mattingIpc.ts"
+    ],
+    "enviadoDesdePrincipal": [],
+    "usadoEnPintor": [],
+    "otros": [],
+    "cubo": "apagar",
+    "razon": "Matting: el propio documento lo deja fuera de la Fase 1.",
+    "prefijo": "mattes"
+  }
+]

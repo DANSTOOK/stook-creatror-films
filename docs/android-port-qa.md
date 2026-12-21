@@ -788,6 +788,54 @@ Queda `onePanelAtATime`, que sí decide algo.
 Entrega: importar, cortar, color, títulos, exportar 1080p H.264.
 Fuera: Directo, matting, segundo monitor.
 
+#### Los 166 canales, contados y repartidos (21 dic 2026)
+
+Hasta ahora este documento decía «**166 canales**, cada uno hay que
+reimplementarlo», y con eso no se puede planificar nada: no dice si la Fase 1
+son días o meses. Contados de verdad contra lo que la Fase 1 promete entregar
+—importar, cortar, color, títulos y exportar 1080p H.264— salen tres montones
+muy distintos:
+
+| | Canales | Qué significa |
+|---|---:|---|
+| **Se apagan** | **83** | La Fase 1 no los promete. No hay nada que portar. |
+| **Nativo de verdad** | **57** | Hacen falta y el WebView no los sustituye. |
+| **Núcleo portable** | **26** | Hacen falta, pero son lógica o la carpeta privada de la app. |
+
+**La mitad del muro no existe.** Los 83 que se apagan son Whisper (16), las
+voces (12), el matting (12), YouTube (10), los proxies (6), la copia en la nube
+(5), el Directo (5), grabar la pantalla (4), la fototeca (2), Lottie (2),
+arrastrar desde el escritorio (2) —que en un teléfono no se puede hacer— y
+siete de `media:` que son extras (detectar ritmo y escenas, guardar fotograma,
+pegatina o sonido, seguir un objeto).
+
+**Y los 57 que quedan no son 57 problemas, son dos.** Esto es lo que el recuento
+de antes escondía:
+
+| Problema | Canales | Grupos |
+|---|---:|---|
+| **El almacenamiento de Android (SAF)** | **28** | `dialog:` 8, `projects:` 14, `relink:` 3, `fs:` 3 |
+| **La tubería de medios** | **29** | `export:` 17, `media:` 12 |
+| Cualquier otra cosa | **0** | — |
+
+Ni un solo canal nativo cae fuera de esos dos. Resolver el acceso al
+almacenamiento y la tubería de medios **es** el puerto; el resto es trabajo
+ordinario. Y de la tubería ya se sabe lo más caro por la Fase 0: **hay
+codificador por hardware desde la propia página**, H.264 Main 1080p y High 4K,
+así que lo que falta no es el códec sino escribir el archivo y mezclar.
+
+Los 26 de núcleo son el armazón —estado del documento, apariencia,
+portapapeles, menú, pantalla completa, relanzar—, el registro, las plantillas,
+los picos y miniaturas de la línea de tiempo, y los dos de GPU, que en Android
+se contestan con lo que haya.
+
+El inventario entero, canal por canal, con su montón, su razón y en qué fichero
+del proceso principal está registrado, queda en
+`docs/android-ipc-inventory.json`. De los 166, **151 están registrados con
+`ipcMain`** y los otros **15 son avisos de principal a pintor** (los de
+progreso, que se mandan con un ayudante local y por eso no aparecen en una
+búsqueda de `ipcMain`).
+
 Pruebas: toda la batería de UI que ya existe, corriendo contra el WebView
 (Playwright se conecta por depuración remota), más las de Fase 0 en cada
 compilación.
