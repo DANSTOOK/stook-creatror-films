@@ -947,3 +947,76 @@ medir en dispositivo: WebGPU y WebGL2 dentro de **Android WebView**; qué códec
 enruta Chrome en Android a MediaCodec a través de WebCodecs; los límites de
 memoria nativa y de GPU (la documentación solo cubre el heap de Java); y la
 versión mínima de Android de Tauri 2.
+
+## Un pulgar es redondo, y un teléfono de lado es ancho (21 dic 2026)
+
+El primer APK del editor (`editor-v1`, `editor-v2`) volvió del dispositivo con
+dos quejas: botones que no reaccionan, y una disposición que sigue sin caber.
+Cada una tenía una sola causa, y ninguna era la que parecía.
+
+### Los botones sí reaccionaban: nunca se acertaba en ellos
+
+Medidos en el teléfono, con `pointer: coarse` activo, **49 de los 58 botones en
+pantalla quedaban por debajo del suelo de 48 dp en al menos un eje**. No por
+descuido general: las reglas táctiles subían `min-height` y se paraban ahí, así
+que los botones de icono medían **44 de alto y 28 de ancho** — unos 9 mm en una
+dirección y 4,7 en la otra. Un pulgar es redondo. Apretado entre dos iconos
+separados 28 px cae en el hueco o en el vecino.
+
+El arreglo es el otro lado del suelo: `min-width` para los botones que solo
+llevan un icono (los que llevan palabras ya son más anchos, así que la regla
+nunca estira ninguno), más los tres que tienen altura propia y no leían la
+variable: el menú de la aplicación, el nombre del proyecto y el botón de
+reproducir. El nombre de la pista, que es como se renombra una pista, medía 16
+px de alto en una fila de 96; ahora 32 — no los 44 completos, porque en esa
+fila mandan el ojo, el altavoz y el candado.
+
+Quedan cuatro por debajo, a propósito: el desplegable «Fit» (40 de ancho) y los
+tres nombres de pista (32 de alto).
+
+### La disposición seguía apilándose
+
+Un teléfono de lado da **780 px de ancho y 360 de alto**. Las filas de un editor
+de escritorio suman unos 170 antes de dibujar un fotograma: barra de título
+sobre la barra de estado, cabecera de la imagen, transporte, pestañas. A la
+imagen le quedaban **44 px**.
+
+Los editores que viven en Android no hacen esto. KineMaster es apaisado y se
+dispone como un editor de computadora; CapCut es vertical con botones grandes.
+Ninguno de los dos pliega el uno dentro del otro. Así que la disposición gira
+con el teléfono: `phoneSideBySide(ancho, alto)` es cierto solo en una ventana
+compacta **más ancha que alta**, y entonces la imagen va **al costado** del
+panel con el 56 % del ancho, no encima con una fracción del alto.
+
+Medido a 767×360, que es el tamaño del dispositivo: **la imagen pasa de 44 px de
+alto a 145**, y la línea de tiempo enseña sus tres pistas en vez de una tira
+cortada.
+
+### Lo que ensanchar destapó
+
+La barra bajo la imagen lleva diez controles: posición, duración, cinco de
+transporte, bucle, zonas seguras, forma del cuadro, resolución de reproducción y
+pantalla completa. Lado a lado a tamaño de dedo son unos 450 px de fila, y un
+teléfono de pie tiene 372. Cabían **solo porque medían 28 px**, que es la misma
+razón por la que no se podían pulsar; ensanchados, se encimaban y la posición se
+imprimía sobre el botón de reproducir.
+
+Por debajo de 900 px de ancho la fila se queda con lo que necesita la
+reproducción y suelta lo que es un ajuste: la duración (la línea de tiempo la
+enseña), los dos extremos (la línea de tiempo busca), las zonas seguras, la
+forma del cuadro y la resolución — las dos últimas están en Ajustes del
+proyecto, a una pestaña de distancia. **El bucle se queda**: es reproducción, y
+en un teléfono no hay una R que pulsar.
+
+El nombre del proyecto, que se dibuja centrado sobre toda la barra de título,
+se aparta por debajo de 900 px en vez de imprimirse encima del selector de
+espacio de trabajo. Ahí tampoco hace falta: el panel de abajo lo lleva en su
+propia cabecera.
+
+### Qué no se tocó
+
+Nada de esto llega a una ventana de escritorio: cada regla está detrás de un
+puntero grueso o de un ancho que ningún escritorio tiene. 1280×800 queda igual,
+control por control, verificado con captura.
+
+**Publicado como `editor-v3`.**
