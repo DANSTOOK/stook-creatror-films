@@ -345,12 +345,26 @@ siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 
 ### Trabajo de interfaz que queda
 
-1. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
-   Android: pasa a ser un menú en la página. La paleta de comandos ya se alimenta
-   del mismo modelo de menú, así que esa parte se conserva.
-4. Teclado: se mantiene (teclados Bluetooth en tabletas), pero nada puede
+1. **El menú de la aplicación ya es un menú en la página**, y esto corrige lo
+   que este documento decía antes. `appMenu.ts` construye el modelo, pero la
+   barra de título lo dibuja con el mismo componente que los menús contextuales
+   (`TitleBar.tsx` → `ContextMenu`), no con una barra nativa. Lo único que
+   cambiaría en Android es de dónde sale el modelo, no cómo se pinta.
+
+   Y abrir un submenú **ya funciona con el dedo**: el `onClick` lo abre, el
+   hover solo lo adelanta. Pero al mirarlo apareció un fallo de verdad, y uno
+   que creó el trabajo táctil de esta misma rama: el panel del menú no tenía
+   altura máxima, y la única lógica de borde era voltearlo sobre el cursor, que
+   cambia qué extremo se corta en vez de arreglarlo. A 28 px por ítem el menú
+   mayor medía unos 492 px y cabía en los 640 de alto mínimo de la ventana; a
+   44 px pasó a unos 748, así que en un teléfono apaisado dos tercios no tenían
+   forma de alcanzarse. Ahora se recorta a la ventana y se desplaza. Medido en
+   la aplicación real (paso 10 de `touch.mjs`): en una ventana de 380 px el
+   submenú mayor, de 12 ítems, queda de 8 a 372 y hay que desplazarlo para
+   llegar al final.
+2. Teclado: se mantiene (teclados Bluetooth en tabletas), pero nada puede
    depender solo de él.
-5. Clic derecho → mantener pulsado. **Ya está hecho** (paso 5 de `touch.mjs`).
+3. Clic derecho → mantener pulsado. **Ya está hecho** (paso 5 de `touch.mjs`).
 
 ---
 

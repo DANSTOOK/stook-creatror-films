@@ -322,6 +322,82 @@ async function main() {
       sizes.splitter >= 16 && !/rgba?\(0, 0, 0, 0\)|transparent/.test(sizes.gripVisible),
       `borde ${sizes.splitter}px, agarradera ${sizes.gripVisible}`);
 
+    /* 10. A long menu in a short window ------------------------------------------------------- */
+    console.log('10. the application menu in a window a phone\'s height');
+    // Sideways on a phone: the window is short and the biggest menu is not.
+    await window.setViewportSize({ width: 740, height: 380 });
+    await window.waitForTimeout(250);
+    await window.click('[data-testid="app-menu-button"]').catch(() => undefined);
+    await window.waitForTimeout(350);
+    const menu = await window.evaluate(() => {
+      const el = document.querySelector('.scf-menu');
+      if (!el) return { found: false };
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const items = [...el.querySelectorAll('[role^="menuitem"]')];
+      const last = items[items.length - 1]?.getBoundingClientRect();
+      return {
+        found: true,
+        top: Math.round(box.top),
+        bottom: Math.round(box.bottom),
+        viewport: window.innerHeight,
+        overflowY: style.overflowY,
+        scrollable: el.scrollHeight > el.clientHeight + 1,
+        items: items.length,
+        // Every item must be reachable: either on screen, or scrollable to.
+        lastReachable: last ? last.bottom <= box.bottom + 1 || el.scrollHeight > el.clientHeight : false,
+      };
+    });
+    check('the menu stays inside a short window instead of running off it',
+      menu.found && menu.top >= 0 && menu.bottom <= menu.viewport,
+      menu.found ? `de ${menu.top} a ${menu.bottom} en ${menu.viewport}px, ${menu.items} ítems` : 'no se abrió el menú');
+    // The root menu is only the six headings and fits anywhere. The long one
+    // is a submenu, so each is opened and the tallest is the one that counts -
+    // otherwise this step passes without touching what it is here to check.
+    const deepest = await (async () => {
+      const count = await window.evaluate(() => document.querySelectorAll('.scf-menu [aria-haspopup="menu"]').length);
+      let worst = { items: 0, roots: count };
+      for (let i = 0; i < count; i += 1) {
+        // Clicked from inside the page: a handle taken beforehand goes stale as
+        // soon as the first submenu re-renders the tree.
+        await window.evaluate((n) => {
+          const el = document.querySelectorAll('.scf-menu [aria-haspopup="menu"]')[n];
+          if (el instanceof HTMLElement) el.click();
+        }, i);
+        await window.waitForTimeout(220);
+        const seen = await window.evaluate(() => {
+          const panels = [...document.querySelectorAll('.scf-menu')];
+          const el = panels[panels.length - 1];
+          if (!el || panels.length < 2) return null;
+          const box = el.getBoundingClientRect();
+          const items = [...el.querySelectorAll('[role^="menuitem"]')];
+          const last = items[items.length - 1]?.getBoundingClientRect();
+          return {
+            items: items.length,
+            top: Math.round(box.top),
+            bottom: Math.round(box.bottom),
+            viewport: window.innerHeight,
+            clipped: el.scrollHeight > el.clientHeight + 1,
+            overflowY: getComputedStyle(el).overflowY,
+            lastOnScreen: last ? last.bottom <= box.bottom + 1 : false,
+          };
+        });
+        if (seen && seen.items > worst.items) worst = { ...seen, roots: count };
+      }
+      return worst;
+    })();
+    check('the tallest submenu is held inside the window too',
+      deepest.items > 0 && deepest.top >= 0 && deepest.bottom <= deepest.viewport,
+      deepest.items === 0
+        ? `ningún submenú se abrió de ${deepest.roots} cabeceras`
+        : `${deepest.items} ítems, de ${deepest.top} a ${deepest.bottom} en ${deepest.viewport}px`);
+    check('and when it does not fit, it scrolls rather than hiding its end',
+      deepest.items > 0 && deepest.overflowY === 'auto' && (deepest.clipped || deepest.lastOnScreen),
+      deepest.items === 0
+        ? '-'
+        : `recortado ${deepest.clipped}, overflow-y ${deepest.overflowY}, último visible ${deepest.lastOnScreen}`);
+    await window.keyboard.press('Escape').catch(() => undefined);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react';
 import { leaveGhost } from '@renderer/motion/ghost';
+import { TOUCH_TARGET_PX } from '@renderer/layout/pointerTargets';
 
 /**
  * Menus: right-click menus, and the menus that drop from a button (the
@@ -71,7 +72,23 @@ const MARGIN = 8;
  * window it is open in, which is a panel's own window when the panel has been
  * moved to another screen (Layout/PanelWindow).
  */
+/** The tallest a menu may be: the window, less a margin at each end. */
+export function menuMaxHeight(viewHeight: number): number {
+  return Math.max(TOUCH_TARGET_PX * 2, viewHeight - MARGIN * 2);
+}
+
 function place(anchor: Level['anchor'], width: number, height: number, view: Window): { left: number; top: number; origin: string } {
+  // A menu taller than the window is pinned to the top margin and scrolls;
+  // flipping it would only move which end is out of reach.
+  if (height >= menuMaxHeight(view.innerHeight)) {
+    const left =
+      anchor instanceof DOMRect
+        ? anchor.right - 2 + width + MARGIN > view.innerWidth
+          ? Math.max(MARGIN, anchor.left - width + 2)
+          : anchor.right - 2
+        : Math.max(MARGIN, Math.min(anchor.x, view.innerWidth - width - MARGIN));
+    return { left, top: MARGIN, origin: 'top left' };
+  }
   if (anchor instanceof DOMRect) {
     // Beside the item, its first entry level with it; to the left when the
     // right has no room, as Windows does.
@@ -134,7 +151,11 @@ export function ContextMenu({ x, y, items, keyboard = false, label, onClose }: C
     levels.forEach((level, index) => {
       const element = panelRefs.current[index];
       if (!element) return;
-      const spot = place(level.anchor, element.offsetWidth, element.offsetHeight, element.ownerDocument.defaultView ?? window);
+      const view = element.ownerDocument.defaultView ?? window;
+      // Antes de medir, no después: con la altura ya recortada, offsetHeight es
+      // la de verdad y place() no cree que el menú es más alto de lo que es.
+      element.style.maxHeight = `${menuMaxHeight(view.innerHeight)}px`;
+      const spot = place(level.anchor, element.offsetWidth, element.offsetHeight, view);
       element.style.left = `${spot.left}px`;
       element.style.top = `${spot.top}px`;
       element.style.transformOrigin = spot.origin;
@@ -301,7 +322,7 @@ export function ContextMenu({ x, y, items, keyboard = false, label, onClose }: C
             aria-label={depth === 0 ? label : levels[depth - 1]?.items[levels[depth - 1].active]?.label}
             aria-activedescendant={activeId}
             data-state="open"
-            className="scf-menu fixed z-[100] min-w-[208px] overflow-hidden rounded-menu border border-panel-600/80 bg-panel-800/95 p-1 shadow-2xl shadow-black/60 ring-1 ring-black/40 outline-none scf-frosted"
+            className="scf-menu fixed z-[100] min-w-[208px] overflow-y-auto overflow-x-hidden overscroll-contain rounded-menu border border-panel-600/80 bg-panel-800/95 p-1 shadow-2xl shadow-black/60 ring-1 ring-black/40 outline-none scf-frosted"
             onContextMenu={(event) => event.preventDefault()}
           >
             {level.items.map((item, index) =>
