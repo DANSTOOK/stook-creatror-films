@@ -122,15 +122,13 @@ export function windowSizeClass(windowWidth: number): WindowSizeClass {
 /**
  * Which panels a window of this class shows at once.
  *
- * Expanded is the editor as it stands: the side panels fold on their own below
- * COMPACT_WINDOW_PX and the title bar brings them back. Medium keeps the two
- * panels an edit cannot be made without - the picture and the timeline - and
- * puts the rest behind a drawer. Compact can hold one at a time, so the
- * picture stays and the rest becomes a chooser.
+ * Expanded and medium are both the editor as it stands: the side panels fold
+ * on their own below COMPACT_WINDOW_PX and open as drawers over the picture,
+ * which is what a tablet held upright wants and needs nothing added. Compact
+ * is the one that changes: it can hold one panel at a time, so the picture
+ * stays and the rest becomes a chooser.
  */
 export interface PanelPlan {
-  /** The side panels may be opened over the picture rather than beside it. */
-  sidePanelsOverlay: boolean;
   /** Only one of media / timeline / inspector at a time, the picture above it. */
   onePanelAtATime: boolean;
 }
@@ -177,9 +175,19 @@ export const trackHeaderWidth = (size: WindowSizeClass): number =>
 /** Whether the track headers show their four buttons, or hand them to the menu. */
 export const trackButtonsInHeader = (size: WindowSizeClass): boolean => size !== 'compact';
 
+/**
+ * There was a second field here, sidePanelsOverlay, true for medium and
+ * compact. Nothing ever used it, and the reason is worth keeping: the editor
+ * already does that, and has for longer. Below COMPACT_WINDOW_PX (1280) the
+ * side panels fold away and open as drawers over the picture, which is both
+ * what Android's medium class asks for and a more generous threshold than its
+ * 840. Measured at 700px in the running app: the picture gets 640 of the 700
+ * and there are no side columns at all (touch.mjs step 11). Implementing the
+ * field would have been a second mechanism for a behaviour that exists, so it
+ * is gone instead.
+ */
 export function panelPlan(windowWidth: number): PanelPlan {
-  const size = windowSizeClass(windowWidth);
-  return { sidePanelsOverlay: size !== 'expanded', onePanelAtATime: size === 'compact' };
+  return { onePanelAtATime: windowSizeClass(windowWidth) === 'compact' };
 }
 
 /** Keyboard step for a focused border; Shift moves four times as far. */

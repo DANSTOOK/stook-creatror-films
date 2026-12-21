@@ -398,6 +398,35 @@ async function main() {
         : `recortado ${deepest.clipped}, overflow-y ${deepest.overflowY}, último visible ${deepest.lastOnScreen}`);
     await window.keyboard.press('Escape').catch(() => undefined);
 
+    /* 11. A tablet held upright ---------------------------------------------------------------- */
+    console.log('11. a tablet in portrait, which Android calls medium');
+    // 700px is inside Android's medium class (600-839dp) and well under this
+    // app's own 1280px fold, so the side panels should already be drawers over
+    // the picture rather than columns beside it. If they were columns, the
+    // narrow widths would take 220 + 264 of the 700 and leave the viewer 216.
+    await window.setViewportSize({ width: 700, height: 900 });
+    await window.waitForTimeout(300);
+    const tablet = await window.evaluate(() => {
+      const main = document.querySelector('main');
+      const canvas = main?.querySelector('canvas');
+      const box = canvas?.getBoundingClientRect() ?? main?.getBoundingClientRect();
+      // Only the two side panels: [data-panel] on its own also catches the
+      // timeline, which is full width by design and is not a column.
+      const columns = [...document.querySelectorAll('[data-panel="media"][data-state="open"], [data-panel="inspector"][data-state="open"]')]
+        .filter((el) => el.getAttribute('data-drawer') !== 'true')
+        .map((el) => Math.round(el.getBoundingClientRect().width))
+        .filter((w) => w > 0);
+      return {
+        viewerWidth: box ? Math.round(box.width) : 0,
+        mainWidth: main ? Math.round(main.getBoundingClientRect().width) : 0,
+        window: window.innerWidth,
+        columns,
+      };
+    });
+    check('the picture keeps the width on a tablet held upright',
+      tablet.mainWidth > tablet.window * 0.9 && tablet.columns.length === 0,
+      `main ${tablet.mainWidth} y lienzo ${tablet.viewerWidth} de ${tablet.window}px; columnas laterales ${tablet.columns.length ? tablet.columns.join(' + ') : 'ninguna'}`);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

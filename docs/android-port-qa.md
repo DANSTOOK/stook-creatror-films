@@ -506,6 +506,18 @@ MediaCodec desde el principio, no por WebCodecs. Por eso va primero.
 ### Fase 1 — Tableta apaisada (la fruta madura)
 
 Objetivo: tableta de 10" en *Expanded*, donde la interfaz actual casi vale.
+
+**Y una tableta en vertical (*Medium*, 600-839 dp) no necesita nada**, cosa que
+este documento daba por pendiente y no lo estaba. El editor ya pliega sus
+paneles laterales por debajo de 1280 px y los abre como cajones sobre la
+imagen, que es exactamente lo que pide esa clase — y con un umbral más generoso
+que sus 840. Medido en la aplicación a 700 px (paso 11 de `touch.mjs`): la
+imagen se lleva **640 de los 700** y **no hay ninguna columna lateral**.
+
+Por eso se ha **borrado** `sidePanelsOverlay` del plan de paneles en vez de
+implementarlo: estaba declarado y probado, pero ningún componente lo usaba, e
+implementarlo habría sido un segundo mecanismo para una conducta que ya existe.
+Queda `onePanelAtATime`, que sí decide algo.
 Entrega: importar, cortar, color, títulos, exportar 1080p H.264.
 Fuera: Directo, matting, segundo monitor.
 

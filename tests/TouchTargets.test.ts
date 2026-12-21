@@ -60,13 +60,15 @@ describe('how much editor a window can hold', () => {
 
   it('leaves every desktop window the editor it has now', () => {
     // The window's own minimum is 1024x640, well inside expanded.
-    const plan = panelPlan(1024);
-    expect(plan).toEqual({ sidePanelsOverlay: false, onePanelAtATime: false });
+    expect(panelPlan(1024)).toEqual({ onePanelAtATime: false });
   });
 
-  it('puts the side panels over the picture on a tablet, and one panel at a time on a phone', () => {
-    expect(panelPlan(700)).toEqual({ sidePanelsOverlay: true, onePanelAtATime: false });
-    expect(panelPlan(360)).toEqual({ sidePanelsOverlay: true, onePanelAtATime: true });
+  it('holds one panel at a time on a phone, but not on a tablet', () => {
+    // A tablet needs nothing from this: below 1280px the editor already folds
+    // its side panels into drawers over the picture, which is what the medium
+    // class asks for. Measured in the app at 700px - touch.mjs step 11.
+    expect(panelPlan(700)).toEqual({ onePanelAtATime: false });
+    expect(panelPlan(360)).toEqual({ onePanelAtATime: true });
   });
 });
 
