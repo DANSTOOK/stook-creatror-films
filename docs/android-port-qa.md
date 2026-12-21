@@ -393,6 +393,25 @@ npx tauri android init     # genera el proyecto Gradle (no se versiona)
 npx tauri android build --apk --target aarch64 --debug
 ```
 
+El `--target aarch64` no es un detalle: sin él sale **un** APK universal con
+las cuatro arquitecturas dentro, y pesaba **442 MB** para una página que mide el
+aparato. Y el `.so` de depuración nunca se limpia solo. Medido con el
+`llvm-strip` del propio NDK sobre la librería que salió de aquí:
+
+| | Tamaño |
+|---|---:|
+| sin tocar | 122,0 MB |
+| `--strip-debug` | 21,3 MB |
+| strip completo | 12,2 MB |
+
+El perfil quita la información de depuración pero **no** los símbolos: si la
+sonda se cae en el aparato de alguien, los nombres de función son justo lo que
+hace falta, y los 9 MB que cuestan valen eso.
+
+Las dos cosas juntas: **442,2 MB → 28,6 MB**, quince veces menos. El archivo se
+sigue llamando `app-universal-debug.apk` porque Gradle conserva ese nombre de
+variante, pero ya solo lleva arm64 dentro; los 28,6 MB lo demuestran.
+
 Dos detalles de la configuración que cuestan un intento si no se ven:
 `identifier` no puede quedarse en `com.tauri.dev` (Tauri lo rechaza), y
 `frontendDist` no puede apuntar a la carpeta del proyecto, o `node_modules`
