@@ -297,6 +297,31 @@ async function main() {
     }));
     check('widening the window puts the editor back as it was', !back.phone && back.timeline && back.width > 1024, `${back.width}px; pestañas ${back.phone}`);
 
+    /* 9. Every control grown under a finger ----------------------------------------------------- */
+    console.log('9. the controls under a finger');
+    const sizes = await window.evaluate(() => {
+      const read = (name) => parseInt(getComputedStyle(document.documentElement).getPropertyValue(name), 10);
+      const heights = [...document.querySelectorAll('.tool-button')].map((el) => el.getBoundingClientRect().height).filter((h) => h > 0);
+      const splitter = document.querySelector('.scf-splitter');
+      const grip = splitter?.querySelector('span');
+      const box = splitter?.getBoundingClientRect();
+      return {
+        dense: read('--control-h-dense'),
+        normal: read('--control-h'),
+        primary: read('--control-h-primary'),
+        smallest: heights.length ? Math.round(Math.min(...heights)) : 0,
+        counted: heights.length,
+        splitter: box ? Math.round(Math.min(box.width, box.height)) : 0,
+        gripVisible: grip ? getComputedStyle(grip).backgroundColor : 'no hay',
+      };
+    });
+    check('the design system grows every control at once',
+      sizes.dense === 40 && sizes.normal === 44 && sizes.primary === 48 && sizes.smallest >= 40,
+      `denso ${sizes.dense}, normal ${sizes.normal}, principal ${sizes.primary}; el más pequeño de ${sizes.counted} botones: ${sizes.smallest}px`);
+    check('the panel border can be found without hovering, which a finger cannot do',
+      sizes.splitter >= 16 && !/rgba?\(0, 0, 0, 0\)|transparent/.test(sizes.gripVisible),
+      `borde ${sizes.splitter}px, agarradera ${sizes.gripVisible}`);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

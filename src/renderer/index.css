@@ -215,11 +215,34 @@
     --control-h-dense: 24px;
     --control-h: 28px;
     --control-h-primary: 32px;
+    /*
+      Under a finger, every control grows at once.
+
+      Google's floor is 48dp, and these three are a design system, so lifting
+      them here lifts every button in the editor rather than chasing them one
+      at a time. They do not all reach 48: a dense icon button lives in a
+      repeating row - a track header, a list - that is itself about 44px tall,
+      and a 48px button in a 44px row does not fit, so the row would have to
+      grow too and the timeline would hold three tracks. 40px is what fits, and
+      it is 67% more than it was. The sizes that have room take the full floor.
+
+      Hover does not exist on a touch screen, so anything that only appears on
+      hover has to appear anyway: see the splitter grip below.
+    */
     --radius-control: 4px;
     --radius-menu: 6px;
     --radius-panel: 8px;
     /* A rule is light over the surface, never a darker line drawn on it. */
     --hairline: rgb(255 255 255 / 0.08);
+  }
+
+  @media (pointer: coarse) {
+    :root {
+      --control-h-dense: 40px;
+      --control-h: 44px;
+      --control-h-primary: 48px;
+      --gap-tight: 6px;
+    }
   }
 
   /* Dark scrollbars, so panels do not flash a light strip. */
@@ -790,6 +813,48 @@
   /* On the white panels the softest grey is nearly white: the button takes the ground's grey. */
   :root[data-theme='light'] .tool-button.border:not(.tool-button-active) {
     @apply bg-panel-950 hover:bg-panel-700;
+  }
+
+  /*
+    A border between panels, under a finger.
+
+    The grip is drawn transparent and only coloured on hover, which on a touch
+    screen means never: the border is a 6px hairline you have to find by luck.
+    So on a coarse pointer the grip is always visible and the border is thick
+    enough to put a finger on. It is not the full 48dp - a 48px bar between
+    every pair of panels would be a wall - and it does not need to be: this is
+    a drag along one axis, where only the across measure is hard to hit, and
+    the other is the whole height of the window.
+  */
+  @media (pointer: coarse) {
+    .scf-splitter {
+      --scf-splitter-px: 16px;
+    }
+
+    /* By the role's own attribute, not by the width class: that one needs an
+       escaped dot and is Tailwind's to change. */
+    .scf-splitter[aria-orientation='vertical'] {
+      width: var(--scf-splitter-px);
+    }
+
+    .scf-splitter[aria-orientation='horizontal'] {
+      height: var(--scf-splitter-px);
+    }
+
+    .scf-splitter > span {
+      background-color: theme('colors.panel.600');
+    }
+
+    /*
+      Some buttons carry a height class of their own (h-6, h-7) and never read
+      the variable above. A floor catches them all without hunting through
+      thirty files - and a floor is the right shape for this anyway: it never
+      makes anything smaller than its design says.
+    */
+    .tool-button,
+    .button-primary {
+      min-height: var(--control-h);
+    }
   }
 
   /* The dense size, for icon buttons in rows that repeat (track headers, lists). */

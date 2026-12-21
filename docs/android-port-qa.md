@@ -248,7 +248,7 @@ paneles fijos.
 
 ### Hecho ya en esta rama
 
-Cuatro piezas que no dependen de ningún aparato y que ya están escritas, probadas y
+Cinco piezas que no dependen de ningún aparato y que ya están escritas, probadas y
 en esta misma rama:
 
 1. **Las tres clases oficiales, en `layoutSizes.ts`.** `windowSizeClass(ancho)` con
@@ -281,6 +281,26 @@ en esta misma rama:
    pista principal pasa a ser un punto del mismo color, con el mismo texto para
    un lector de pantalla. La línea de tiempo gana **64 px de 390**: en la captura
    se ve llegar hasta 0:04 donde antes llegaba a 0:02.
+5. **Todos los controles, de una sola vez.** Las tres alturas de control son
+   variables CSS, así que una regla `@media (pointer: coarse)` las sube enteras:
+   denso 24 → **40**, normal 28 → **44**, principal 32 → **48**. No todas llegan a
+   48 a propósito: un botón denso vive en una fila que se repite —una cabecera de
+   pista, una lista— de unos 44 px de alto, y un botón de 48 en una fila de 44 no
+   cabe; habría que crecer también la fila y la línea de tiempo mostraría tres
+   pistas. 40 es lo que cabe, y es un 67 % más de lo que había.
+   Es `pointer: coarse` y no `any-pointer`, a propósito: un portátil táctil con
+   ratón tiene el dedo como puntero *secundario*, y ahí el editor debe seguir
+   siendo el de siempre.
+   Dos cosas que no leían la variable y se arreglaron al medirlas: **32 botones**
+   con su propia clase de altura (`h-6`, `h-7`) —ahora un `min-height` los
+   alcanza a todos sin recorrer treinta archivos— y **el borde entre paneles**, que
+   es lo mejor que salió de esta pasada: su agarradera se dibuja transparente y
+   solo se colorea **al pasar el ratón por encima**, cosa que un dedo no hace
+   nunca. En una tableta era una línea de 6 px invisible que había que encontrar
+   por suerte. Ahora, con puntero grueso, la agarradera está siempre visible y el
+   borde mide 16 px — no 48, porque un muro de 48 px entre cada par de paneles
+   sería absurdo y tampoco hace falta: es un arrastre en un solo eje, y el otro
+   es el alto entero de la ventana.
 
 Probado: **17 unitarias** nuevas y, en el aparato emulado, `tests/ui/touch.mjs`
 **15/15**. El paso 7 comprueba que **20 px por dentro del final de un clip, un dedo
@@ -294,9 +314,7 @@ siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 
 ### Trabajo de interfaz que queda
 
-1. El resto de la auditoría de 48 dp: los puntos de fotograma clave en las curvas,
-   las manijas de los bordes de panel y los controles pequeños del inspector.
-2. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
+1. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
    Android: pasa a ser un menú en la página. La paleta de comandos ya se alimenta
    del mismo modelo de menú, así que esa parte se conserva.
 4. Teclado: se mantiene (teclados Bluetooth en tabletas), pero nada puede

@@ -82,7 +82,7 @@ export function Splitter({
       aria-valuemax={max}
       tabIndex={0}
       title={`${label} - drag, or double-click to reset`}
-      className={`group relative shrink-0 touch-none outline-none ${
+      className={`group relative shrink-0 touch-none outline-none scf-splitter ${
         vertical ? 'w-1.5 cursor-col-resize' : 'h-1.5 cursor-row-resize'
       }`}
       onPointerDown={(event) => {
@@ -115,6 +115,9 @@ export function Splitter({
         } ${
           dragging
             ? 'bg-accent'
+            // A finger never hovers, so a grip that only appears on hover never
+            // appears at all: under a coarse pointer it is always there (the
+            // scf-splitter rule in index.css).
             : 'bg-transparent group-hover:bg-accent/60 group-focus-visible:bg-accent/80'
         }`}
       />
