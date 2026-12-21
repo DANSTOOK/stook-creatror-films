@@ -159,17 +159,23 @@ export function phoneViewerHeight(spaceHeight: number): number {
  * How wide the timeline's track headers are.
  *
  * 168px is right beside a 1600px timeline and takes 43% of a 390px one,
- * which is the worst thing about the editor on a phone. It is still 168px
- * here, because narrowing it is a design decision and not a number: at 140px
- * every audio track reads "Audi..." while the video tracks still read
- * "Video 1", which looks like a bug rather than a choice, and the 28px bought
- * is 7% of the width. The answer is to put the per-track buttons somewhere
- * else on a phone and leave the header the name alone - a change worth making
- * deliberately, with the phone layout in front of someone.
+ * which was the worst thing about the editor on a phone. Narrowing the number
+ * alone did not work - at 140px every audio track read "Audi..." while the
+ * video tracks still read "Video 1", which looks like a bug rather than a
+ * choice. What makes the room is taking the four per-track buttons out: on a
+ * phone they move into the track's own menu, which a long press opens, and the
+ * header keeps the name and a mark for any state that is actually ON. Most
+ * tracks are in no state at all, so most headers are just a name, and 104px
+ * holds "Video 1" and "Audio 1" whole.
  */
 export const TRACK_HEADER_PX = 168;
+export const TRACK_HEADER_COMPACT_PX = 104;
 
-export const trackHeaderWidth = (_size: WindowSizeClass): number => TRACK_HEADER_PX;
+export const trackHeaderWidth = (size: WindowSizeClass): number =>
+  size === 'compact' ? TRACK_HEADER_COMPACT_PX : TRACK_HEADER_PX;
+
+/** Whether the track headers show their four buttons, or hand them to the menu. */
+export const trackButtonsInHeader = (size: WindowSizeClass): boolean => size !== 'compact';
 
 export function panelPlan(windowWidth: number): PanelPlan {
   const size = windowSizeClass(windowWidth);

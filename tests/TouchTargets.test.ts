@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUCH_GAP_PX, TOUCH_RADIUS_PX, TOUCH_TARGET_PX, edgeGrabPx, pointGrabPx } from '@renderer/layout/pointerTargets';
-import { EXPANDED_WINDOW_PX, LAYOUT_LIMITS, MEDIUM_WINDOW_PX, PHONE_VIEWER_MIN_PX, TRACK_HEADER_PX, panelPlan, phoneViewerHeight, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
+import { EXPANDED_WINDOW_PX, LAYOUT_LIMITS, MEDIUM_WINDOW_PX, PHONE_VIEWER_MIN_PX, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneViewerHeight, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
 
 describe('how big a thing has to be to be hit with a finger', () => {
   it('is the 48dp floor Google asks for, with its 8dp of space', () => {
@@ -98,11 +98,18 @@ describe('the picture on a phone, with one panel under it', () => {
 });
 
 describe('the track headers', () => {
-  it('are the same width in every class, for now', () => {
-    // Narrowing them on a phone truncated every audio name while the video
-    // names still fitted. Until the buttons move elsewhere, one width.
+  it('keep their width wherever the four buttons fit beside the name', () => {
     expect(trackHeaderWidth('expanded')).toBe(TRACK_HEADER_PX);
     expect(trackHeaderWidth('medium')).toBe(TRACK_HEADER_PX);
-    expect(trackHeaderWidth('compact')).toBe(TRACK_HEADER_PX);
+    expect(trackButtonsInHeader('expanded')).toBe(true);
+    expect(trackButtonsInHeader('medium')).toBe(true);
+  });
+
+  it('hand the buttons to the track menu on a phone, and narrow to suit', () => {
+    expect(trackButtonsInHeader('compact')).toBe(false);
+    expect(trackHeaderWidth('compact')).toBe(TRACK_HEADER_COMPACT_PX);
+    // Barely over a quarter of the narrowest phone this class covers, where
+    // the full header was 43% of it.
+    expect(TRACK_HEADER_COMPACT_PX / 390).toBeLessThan(0.28);
   });
 });

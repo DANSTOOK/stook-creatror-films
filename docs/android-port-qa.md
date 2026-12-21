@@ -248,7 +248,7 @@ paneles fijos.
 
 ### Hecho ya en esta rama
 
-Tres piezas que no dependen de ningún aparato y que ya están escritas, probadas y
+Cuatro piezas que no dependen de ningún aparato y que ya están escritas, probadas y
 en esta misma rama:
 
 1. **Las tres clases oficiales, en `layoutSizes.ts`.** `windowSizeClass(ancho)` con
@@ -270,6 +270,17 @@ en esta misma rama:
    (40 %) y no un número de píxeles, porque un teléfono de pie y uno de lado están
    los dos en esta clase; nunca baja de 210 px ni deja al panel de abajo menos que
    el mínimo de la línea de tiempo más la barra.
+4. **Las cabeceras de pista, resueltas.** Eran el 43 % del ancho en un teléfono.
+   Bajarles el número no bastaba (a 140 px cada pista de audio se leía «Audi…»
+   mientras las de vídeo seguían enteras: parece un fallo, no una decisión). Lo
+   que hace el sitio es **sacar los cuatro botones**: en un teléfono se van al
+   menú de la pista, que abre una pulsación larga, y la cabecera se queda con el
+   nombre y una marca por cada estado que esté **encendido**. La mayoría de las
+   pistas no tiene ninguno, así que la mayoría de las cabeceras son solo el
+   nombre, y **104 px** sostienen «Video 1» y «Audio 1» enteros. La insignia de
+   pista principal pasa a ser un punto del mismo color, con el mismo texto para
+   un lector de pantalla. La línea de tiempo gana **64 px de 390**: en la captura
+   se ve llegar hasta 0:04 donde antes llegaba a 0:02.
 
 Probado: **17 unitarias** nuevas y, en el aparato emulado, `tests/ui/touch.mjs`
 **15/15**. El paso 7 comprueba que **20 px por dentro del final de un clip, un dedo
@@ -283,16 +294,9 @@ siempre vuelve entero. Las baterías de ratón siguen pasando (`transitions-f4`
 
 ### Trabajo de interfaz que queda
 
-1. **El ancho de las cabeceras de pista.** Es lo peor del editor en un teléfono:
-   168 px de 390 son el **43 % del ancho**. Lo intenté a 140 y lo deshice: cada
-   pista de audio pasaba a leerse «Audi…» mientras las de vídeo seguían leyéndose
-   «Video 1» — parece un fallo, no una decisión, y los 28 px ganados son el 7 %.
-   La respuesta de verdad es sacar los botones por pista a otro sitio en un
-   teléfono y dejar la cabecera solo con el nombre. Eso se decide mirando la
-   pantalla, no eligiendo un número.
-2. El resto de la auditoría de 48 dp: los puntos de fotograma clave en las curvas,
+1. El resto de la auditoría de 48 dp: los puntos de fotograma clave en las curvas,
    las manijas de los bordes de panel y los controles pequeños del inspector.
-3. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
+2. El menú de la aplicación (`appMenu.ts`, menú nativo de Electron) no existe en
    Android: pasa a ser un menú en la página. La paleta de comandos ya se alimenta
    del mismo modelo de menú, así que esa parte se conserva.
 4. Teclado: se mantiene (teclados Bluetooth en tabletas), pero nada puede

@@ -125,7 +125,7 @@ import { addAdjustmentLayer } from '@renderer/edit/adjustment';
 import { withActivity } from '@renderer/activity/activity';
 import { assetLengthFrames } from '@renderer/media/assetLength';
 import { coarsePointer, edgeGrabPx } from '@renderer/layout/pointerTargets';
-import { trackHeaderWidth } from '@renderer/layout/layoutSizes';
+import { trackButtonsInHeader, trackHeaderWidth } from '@renderer/layout/layoutSizes';
 import { useWindowSizeClass } from '@renderer/layout/useWindowSizeClass';
 import { setBackgroundRemoval } from '@renderer/matting/mattes';
 import TimelineCanvas, {
@@ -222,9 +222,12 @@ export interface MarqueeRect {
 
 /** Multi-track timeline: track headers plus the canvas editing surface. */
 export function Timeline(): JSX.Element {
-  // Narrow windows get a narrower track header: 168px beside a 390px
-  //  timeline was taking nearly half of it.
-  const headerWidth = trackHeaderWidth(useWindowSizeClass());
+  // On a phone the header keeps the name and the states that are on; the four
+  // buttons move into the track menu, which a long press opens. That is what
+  // makes 104px enough - 168px beside a 390px timeline was 43% of it.
+  const windowSize = useWindowSizeClass();
+  const headerWidth = trackHeaderWidth(windowSize);
+  const headerButtons = trackButtonsInHeader(windowSize);
   // Re-renders the toolbar when the language changes; menus read `t` as they open.
   const tr = useT();
   const mixerOpen = useMixerOpen((state) => state.open);
@@ -2343,7 +2346,18 @@ export function Timeline(): JSX.Element {
                   and locked. The state reads from the button itself: pressed,
                   and in colour when it changes what is heard or seen. */}
               <div className="flex shrink-0 items-center gap-0.5">
-                {track.type !== 'audio' && (
+                {!headerButtons && (
+                  /* The states that are ON, as marks rather than buttons: a
+                     track in no state at all shows nothing and the name has
+                     the whole header. Changing them is the track's menu. */
+                  <span className="flex items-center gap-0.5 text-amber-300" data-testid={`track-flags-${track.id}`}>
+                    {!track.visible && track.type !== 'audio' && <EyeOff size={12} aria-label={t('timeline.showTrack')} />}
+                    {track.muted && <VolumeX size={12} aria-label={t('timeline.unmuteTrack')} />}
+                    {track.solo && <span className="text-2xs font-semibold text-yellow-200" aria-label={t('timeline.soloTrack')}>S</span>}
+                    {track.locked && <Lock size={12} aria-label={t('timeline.unlockTrack')} />}
+                  </span>
+                )}
+                {headerButtons && track.type !== 'audio' && (
                   <button
                     type="button"
                     className={`tool-button tool-button-dense ${track.visible ? '' : 'text-amber-300'}`}
@@ -2358,7 +2372,7 @@ export function Timeline(): JSX.Element {
                   </button>
                 )}
                 {/* Captions make no sound: nothing to mute. */}
-                {track.type !== 'captions' && (
+                {headerButtons && track.type !== 'captions' && (
                 <button
                   type="button"
                   className={`tool-button tool-button-dense ${track.muted ? 'bg-amber-400/15 text-amber-300' : ''}`}
@@ -2370,7 +2384,7 @@ export function Timeline(): JSX.Element {
                   {track.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
                 </button>
                 )}
-                {track.type === 'audio' && (
+                {headerButtons && track.type === 'audio' && (
                   <button
                     type="button"
                     className={`tool-button tool-button-dense w-6 px-0 text-2xs font-semibold ${track.solo ? 'bg-yellow-300/20 text-yellow-200' : ''}`}
@@ -2382,6 +2396,7 @@ export function Timeline(): JSX.Element {
                     S
                   </button>
                 )}
+                {headerButtons && (
                 <button
                   type="button"
                   className={`tool-button tool-button-dense ${track.locked ? 'text-amber-300' : ''}`}
@@ -2392,15 +2407,18 @@ export function Timeline(): JSX.Element {
                 >
                   {track.locked ? <Lock size={13} /> : <LockOpen size={13} />}
                 </button>
+                )}
                 {/* The main track - the bottom picture track - is what the edit is built
                     on: with the magnet, what is dropped past its end lands against it. */}
                 {track.id === mainTrackId && (
                   <span
                     data-testid="main-track-badge"
-                    className="ml-auto truncate rounded-full bg-accent/15 px-1.5 text-2xs font-medium text-accent-hover"
+                    className={`ml-auto truncate rounded-full bg-accent/15 text-2xs font-medium text-accent-hover ${headerButtons ? 'px-1.5' : 'h-2 w-2 shrink-0 bg-accent'}`}
                     {...tip(t('timeline.mainTrack'), { hint: t('timeline.mainTrackHint') })}
                   >
-                    {t('timeline.mainTrack')}
+                    {/* No room for the word on a phone: a dot in the same colour,
+                        with the same tooltip and the same words for a reader. */}
+                    {headerButtons ? t('timeline.mainTrack') : <span className="sr-only">{t('timeline.mainTrack')}</span>}
                   </span>
                 )}
               </div>
