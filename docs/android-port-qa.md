@@ -615,6 +615,17 @@ versión real de Android ni el modelo; lo único cierto es el `wv`: es un WebVie
 y su versión la actualiza el usuario por su cuenta. En un aparato de hace tres
 años con el WebView sin actualizar, WebCodecs y WebGPU pueden no estar.
 
+**Y un fallo que el JSON no puede contar, porque se ve y no se mide.** En la
+captura del aparato, **las barras del sistema están encima del contenido**: el
+reloj pisa el título y la barra de navegación de abajo tapa la línea del códec.
+La página no declara `viewport-fit=cover` ni reserva las zonas seguras con
+`env(safe-area-inset-*)`, así que Android dibuja sus barras sobre ella.
+
+En la sonda es una molestia —los números se leen igual— pero **en el editor sería
+grave**: la fila de pestañas de 48 dp del diseño de teléfono vive justo donde
+está la barra de navegación, es decir, justo donde no se puede tocar. Va a la
+Fase 1 como requisito, no como detalle.
+
 Lo que queda de la Fase 0 es **la prueba 5**: un minuto con la pantalla
 encendida y la página a la vista. Es la única que contesta a §3.5, el calor, que
 es el límite que no se ve y el que decide si una exportación larga tarda lo que
