@@ -457,6 +457,30 @@ Las dos cosas juntas: **442,2 MB → 28,6 MB**, quince veces menos. El archivo s
 sigue llamando `app-universal-debug.apk` porque Gradle conserva ese nombre de
 variante, pero ya solo lleva arm64 dentro; los 28,6 MB lo demuestran.
 
+#### Dónde está el APK
+
+<https://github.com/DANSTOOK/stook-creatror-films/releases/tag/sonda-v1>
+
+El artefacto de una ejecución **no servía**: solo lo descarga quien tenga sesión
+en GitHub y caduca a los 90 días, así que la sonda no llegaba al aparato que
+existe para medir. Empujar una etiqueta `sonda-v*` publica el APK, y lo hace
+llamando al **mismo flujo** que usa la rama (`android-probe-release.yml` →
+`android-probe.yml` con `workflow_call`): no hay dos recetas que puedan
+separarse con el tiempo, y lo publicado es lo que se probó. Lo sube el token de
+Actions, no una credencial de nadie.
+
+Comprobado contra la API pública y sin sesión ninguna: el adjunto se llama
+`sonda-scf-arm64-depuracion.apk`, pesa **30 038 015 bytes (28,6 MB)** —el mismo
+número que da la API— y el enlace de descarga responde **200** con el tipo
+`application/vnd.android.package-archive`. La etiqueta apunta a `ce09187` de
+`qa/android-port`; que la API diga `target_commitish: main` es solo su campo
+por defecto, no dónde está el código.
+
+Va marcada como **prelanzamiento** a propósito, y la primera línea de las notas
+dice que no es el editor: está firmada con la clave de depuración de Android.
+Para instalarla hay que permitir orígenes desconocidos, porque no viene de la
+tienda.
+
 Dos detalles de la configuración que cuestan un intento si no se ven:
 `identifier` no puede quedarse en `com.tauri.dev` (Tauri lo rechaza), y
 `frontendDist` no puede apuntar a la carpeta del proyecto, o `node_modules`
