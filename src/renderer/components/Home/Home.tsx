@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Clock, Film, FolderOpen, FolderPlus, Languages, LifeBuoy, Plus, Search, Sparkles, X } from 'lucide-react';
 import type { ProjectRecovery, ProjectTemplate, RecentProject } from '@shared/types/ipc';
 import { MyTemplates } from '@renderer/project/templates';
-import { hasNativeBridge } from '@renderer/media/importMedia';
+import { canStoreProjects, hasNativeBridge } from '@renderer/media/importMedia';
 import { STARTER_KITS } from '@renderer/project/kits';
 import { useFlip } from '@renderer/motion/useFlip';
 import { formatLength, nextUntitledName, relativeTime } from '@renderer/project/projectSession';
@@ -72,7 +72,10 @@ export interface HomeProps {
 export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover, onOpenTemplate }: HomeProps): JSX.Element {
   const t = useT();
   const language = useLanguageStore((state) => state.language);
-  const native = hasNativeBridge();
+  // Guardar un proyecto y abrir el diálogo del sistema son dos permisos
+  // distintos: en Android hay lo primero y no lo segundo.
+  const native = canStoreProjects();
+  const dialogos = hasNativeBridge();
   const [recent, setRecent] = useState<RecentProject[] | null>(null);
   const [query, setQuery] = useState('');
   const [name, setName] = useState('');
@@ -288,7 +291,7 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
               <button
                 type="button"
                 className="tool-button"
-                disabled={!native}
+                disabled={!dialogos}
                 title={t('home.changeHint')}
                 onClick={() => void window.filmora.projectsChooseFolder().then((picked) => picked && setFolder(picked))}
               >
@@ -341,7 +344,7 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
             <button
               type="button"
               className="scf-surface scf-lift flex h-[132px] w-40 shrink-0 flex-col items-center justify-center gap-2.5 rounded-panel text-sm text-slate-200"
-              disabled={!native}
+              disabled={!dialogos}
               onClick={onOpenDialog}
             >
               <FolderOpen size={26} className="text-slate-300" />

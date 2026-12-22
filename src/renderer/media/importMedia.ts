@@ -90,6 +90,26 @@ export function mimeForFile(name: string): string {
 export const hasNativeBridge = (): boolean =>
   typeof window !== 'undefined' && window.filmora?.native === true;
 
+/**
+ * Whether a project can be written down anywhere at all.
+ *
+ * `hasNativeBridge` answers a different question - "is there a main process
+ * behind this page" - and the start screen was asking it to decide whether
+ * "Create project" should work. On Android the answer is no, and so the
+ * button that makes a project with a chosen size and frame rate came up
+ * disabled: the one big control on the first screen, dead, with no
+ * explanation. Only "Blank project" worked, because a blank project is never
+ * written anywhere.
+ *
+ * The WebView does have somewhere to write (src/android/proyectos.ts, on the
+ * origin-private file system), so the storage question gets its own answer
+ * and the two stop being confused for each other. On a desktop both are true
+ * and nothing changes.
+ */
+export const canStoreProjects = (): boolean =>
+  hasNativeBridge() ||
+  (typeof window !== 'undefined' && (window.filmora as { projectsInPage?: boolean } | undefined)?.projectsInPage === true);
+
 export interface RawImport {
   name: string;
   /** Bytes in memory - the browser path, for files with no path on disk. */

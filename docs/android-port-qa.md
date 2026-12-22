@@ -1074,3 +1074,132 @@ que abren las pestañas, a 767×360:
   da a un interruptor en un teléfono.
 - **Biblioteca**: 15 controles, ninguno por debajo del suelo. Nada que hacer.
 - **Línea de tiempo**: limpia salvo los nombres de pista, ya subidos a 32.
+
+## El salto grande: arrancar, guardar y exportar (21 dic 2026)
+
+Cuatro cosas que no eran cuatro problemas sueltos, sino el mismo malentendido
+repetido: el editor preguntaba «¿hay un escritorio debajo?» cuando quería
+preguntar otra cosa.
+
+### La pantalla de inicio estaba apagada, no rota
+
+El botón grande, «Crear proyecto», salía **deshabilitado** en el teléfono. No
+era el diseño: `disabled={!native}`, y `native` es `window.filmora.native`, que
+en Android es `false` a propósito - detrás del puente no hay proceso principal,
+y decir otra cosa haría que veintiocho sitios del pintor intentaran lo que
+aquí no se puede hacer.
+
+Pero crear un proyecto no necesita un proceso principal. Necesita **dónde
+escribirlo**, y eso el navegador sí lo tiene: el OPFS, ficheros de verdad,
+privados de la aplicación, que sobreviven a cerrarla y no piden permiso. Así
+que la pregunta se ha partido en dos (`canStoreProjects`, en importMedia.ts) y
+el almacenamiento de proyectos se ha escrito sobre OPFS
+(src/android/proyectos.ts): crear, guardar, listar, abrir un reciente,
+renombrar, olvidar y recuperar lo no guardado.
+
+Medido después del cambio, en 767×360: el botón crea, el proyecto queda en el
+índice, y el siguiente arranque ofrece «Untitled project 2» - lo que prueba que
+la lista de recientes se lee de verdad y no de un hueco.
+
+El primer intento nombró los ficheros con un UUID, con el argumento de que el
+nombre visible vive en el índice. El título de la ventana salió
+«e105555d-f43c-41a6-b5c4-d26771e48a51»: el nombre del fichero también se ve.
+
+### Girar el teléfono dejaba el editor de escritorio dentro de 384 px
+
+En una de las capturas el teléfono vertical mostraba el editor de **tres
+paneles**, cortado por la derecha y sin las pestañas de abajo. No era ninguno
+de los dos diseños de teléfono.
+
+El WebView dispara su `resize` con el giro a medias: llega con el ancho de
+antes y el alto de después. Leído una sola vez, en ese único aviso, el editor
+se quedó con 780×767 - más de 600 de ancho y más de 480 de alto, que es la
+clase del escritorio - y ahí se quedó, porque no llegó un segundo aviso.
+
+Dos cambios (src/renderer/layout/useViewportSize.ts): la medida sale ahora de
+la caja de `<html>` en vez de `window.innerWidth`, que con `overflow: hidden` y
+`height: 100%` es el mismo número en un escritorio pero es la página ya
+colocada; y se vuelve a mirar a los 0, 120 y 400 ms de cada aviso, así que un
+giro que informa mal se corrige solo en medio segundo.
+
+### De lado, media pantalla era negro
+
+El visor se quedaba el 56 % del ancho fuera cual fuera el vídeo. Con un
+proyecto 9:16 eso son 437 px de los 780 para una imagen de 186: 250 px de
+barras negras, mientras el panel de al lado tenía 322 y las seis pestañas del
+Inspector no cabían en ellos.
+
+Ahora el ancho se le pregunta a la imagen: tan alta como la columna permita,
+¿cuánto mide de ancho este proyecto? El 56 % pasa a ser el techo, y el suelo es
+lo que la fila de transporte necesita para seguir entera (320 px). Un vídeo
+vertical le devuelve al panel 106 px.
+
+### Las filas de botones se cortaban por la mitad
+
+Dos sitios, el mismo fallo. Las pestañas del Inspector son `flex-auto min-w-0`:
+cuando no caben, todas encogen y la última palabra se parte - «Info» salía como
+«In». Y la fila de herramientas de la línea de tiempo es `overflow-hidden`:
+medido en una tableta de 800 px en vertical, **diez** controles quedaban
+cortados y el peor se iba 388 px fuera. Voz, Ajuste, el mezclador y los
+fotogramas clave no estaban escondidos: estaban detrás del borde, sin forma de
+llegar a ellos.
+
+Con el dedo, las dos filas se deslizan, que es lo que hace Android con sus
+propias pestañas. Tres tropiezos antes de que funcionara, y los tres se han
+dejado escritos en index.css porque los tres se repetirán:
+
+1. `timeline-toolbar` ya existía como clase; la nueva se llamaba igual y pisaba
+   la cabecera del panel.
+2. `overflow-x: visible` junto a `overflow-y: hidden` **no es visible**: la
+   norma lo convierte en `auto`. Tailwind pone `overflow-hidden` en los dos
+   ejes, así que había que devolver los dos.
+3. Y lo que costó encontrar: las reglas de este fichero salen **antes** que las
+   utilidades de Tailwind (`.flex-1` en el byte 47309, el bloque de puntero
+   grueso en el 30270). Una regla de una clase empata con una utilidad de una
+   clase, y al empatar manda la última. Nombrando la clase dos veces deja de
+   empatar.
+
+### Exportar
+
+Lo que faltaba no era el codificador: era el que pone las cajas.
+
+El pintor ya comprime con WebCodecs, y en el escritorio ffmpeg **sólo
+empaqueta** los trozos comprimidos que recibe. En Android el WebView trae el
+mismo WebCodecs, y por debajo el mismo MediaCodec por hardware que usan los
+editores de la Play Store. Así que se ha escrito el empaquetador MP4
+(src/android/mp4.ts, 11 pruebas) y el motor que lo usa (src/android/exportar.ts),
+y los ocho canales de exportación dejan de rechazarse.
+
+El `mdat` se escribe a un fichero del OPFS según va llegando, con el tamaño a
+cero, y se corrige al final: un minuto de 1080p a 10 Mb/s son 75 MB, y diez
+minutos son 750 que un teléfono no tiene de sobra.
+
+Medido en el navegador, de punta a punta: 60 fotogramas codificados con
+WebCodecs salen como un MP4 de **2,000 s exactos a 640×360** que se carga,
+busca a 1,0 s y decodifica un fotograma con color. Con sonido: un tono de 440 Hz
+en estéreo entra como float32 y sale como AAC que `AudioContext` lee a 48 kHz,
+dos canales, **2,005 s y pico 0,302** - se escribió 0,300.
+
+#### Cómo se mide esto, y contra qué
+
+Las pruebas propias de Android (CTS, `VideoEncoderDecoderTest`) miden el
+codificador como **fotogramas entre segundos de reloj**, y la referencia de UL
+para edición de vídeo cronometra el camino entero: decodificar, pasar por los
+sombreadores, codificar y empaquetar. Es lo que mide esto, y se guarda con cada
+exportación: `factorTiempoReal` = segundos de vídeo entre segundos de reloj.
+Por encima de 1 va más rápido que mirarlo. En la primera medida, en el portátil,
+salió **2,3×**.
+
+Los editores de Android que se han mirado para esto: **LibreCuts** (en F-Droid,
+H.264 por hardware), **OpenCut** y **Videomator** (MediaCodec + MediaMuxer
+puros), **orbiter** (Media3 Transformer). Todos llegan al mismo sitio por el
+mismo camino; lo que cambia aquí es que el camino lo recorre el WebView.
+
+#### Lo que todavía no está medido
+
+**Sacar el fichero del WebView.** Una descarga `blob:` no funciona en el WebView
+de Android (tauri#10280, wry#349), así que la entrega va por el selector del
+sistema (SAF) con los complementos de diálogo y de ficheros de Tauri, llamados
+por el puente que Tauri inyecta siempre. Eso no se puede comprobar en el
+navegador: hace falta el aparato. Pase lo que pase, el MP4 queda escrito en el
+almacenamiento de la página, así que el trabajo no se pierde.

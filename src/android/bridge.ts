@@ -1,3 +1,5 @@
+import { exportarEnLaPagina } from './exportar';
+import { proyectosEnLaPagina } from './proyectos';
 import { REPARTO, type Forma, type Monton } from './reparto.generated';
 
 /**
@@ -87,6 +89,12 @@ function nucleo(): Record<string, unknown> {
   };
 
   return {
+    // Guardar y abrir proyectos, sobre el almacenamiento privado del WebView.
+    ...proyectosEnLaPagina(),
+
+    // Exportar: WebCodecs comprime y las cajas del MP4 se escriben aquí.
+    ...exportarEnLaPagina(),
+
     // El registro: en el escritorio va a un fichero de la carpeta de la app;
     // aquí a la consola, que es donde se lee un WebView por cable.
     logWrite: async (nivel: string, mensaje: string) => {
@@ -186,6 +194,10 @@ export function installAndroidBridge(): void {
         // la verdad, el pintor usa lo que el navegador sí tiene - el selector
         // de archivos en vez del diálogo del sistema - o esconde lo que no.
         if (propiedad === 'native') return false;
+
+        // Pero sí hay dónde guardar un proyecto, y eso es una pregunta
+        // aparte: ver canStoreProjects en el pintor.
+        if (propiedad === 'projectsInPage') return true;
 
         const deNucleo = real[propiedad];
         if (typeof deNucleo === 'function') {

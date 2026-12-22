@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { getActiveFrameRenderer } from '@renderer/engine/FrameRenderer';
-import { hasNativeBridge, rehydrateDocument } from '@renderer/media/importMedia';
+import { canStoreProjects, hasNativeBridge, rehydrateDocument } from '@renderer/media/importMedia';
 import { useProjectStore } from '@renderer/store/useProjectStore';
 import { applyKit } from './kits';
 import type { ProjectDocument } from '@renderer/store/types';
@@ -97,7 +97,7 @@ let pendingRecord: Promise<void> = Promise.resolve();
 
 /** Put the project at the top of the start screen's list. Best effort: never blocks a save. */
 async function recordRecent(path: string, withThumbnail: boolean): Promise<void> {
-  if (!hasNativeBridge()) return;
+  if (!canStoreProjects()) return;
   const { project } = useProjectStore.getState();
   // A frame the exact render refuses (a clip whose background removal is not
   // analysed yet) costs the thumbnail, not the place in the list.
@@ -158,7 +158,7 @@ const whenLabel = (iso: string): string => new Date(iso).toLocaleString(currentL
 export function useProjectActions(): ProjectActions {
   const save = useCallback(
     async (saveAs = false, { automatic = false }: SaveOptions = {}): Promise<boolean> => {
-      if (!hasNativeBridge()) return false;
+      if (!canStoreProjects()) return false;
       const session = useSessionStore.getState();
       // Taken before writing: an edit made while the file is being written
       // must still count as unsaved afterwards.
@@ -277,7 +277,7 @@ export function useProjectActions(): ProjectActions {
   );
 
   const recoverUnsaved = useCallback(async (): Promise<boolean> => {
-    if (!hasNativeBridge() || !(await confirmLeave())) return false;
+    if (!canStoreProjects() || !(await confirmLeave())) return false;
     const snapshot = await window.filmora.projectsRecoveryRead().catch(() => null);
     if (!snapshot) {
       notify(t('notify.nothingToRecover'), 'info');
@@ -299,7 +299,7 @@ export function useProjectActions(): ProjectActions {
 
   const openRecent = useCallback(
     async (path: string): Promise<boolean> => {
-      if (!hasNativeBridge() || !(await confirmLeave())) return false;
+      if (!canStoreProjects() || !(await confirmLeave())) return false;
       try {
         const opened = await window.filmora.projectsOpenRecent(path);
         return opened ? load(opened) : false;
@@ -323,7 +323,7 @@ export function useProjectActions(): ProjectActions {
 
   const createProject = useCallback(
     async (options: NewProjectOptions): Promise<boolean> => {
-      if (!hasNativeBridge() || !(await confirmLeave())) return false;
+      if (!canStoreProjects() || !(await confirmLeave())) return false;
       await pendingRecord;
       // Chosen on the start screen: the first clip imported does not replace it.
       useProjectStore.getState().newProject(options.width, options.height, options.fps, { chosen: true });
