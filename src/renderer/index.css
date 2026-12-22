@@ -936,6 +936,46 @@
     }
 
     /*
+      And the same trap one size up: `h-control` writes 28 px into the class.
+      It is what every row of a menu wears, so a long-press menu on the phone
+      came out nine rows of 28 px - measured on the device, the whole menu 298
+      px tall for nine choices. Delete, mute and solo a hand's width apart at
+      eleven millimetres each.
+
+      `min-height`, not `height`: a row that wraps (one with a note under it)
+      keeps growing past the floor.
+    */
+    .h-control {
+      min-height: var(--control-h);
+    }
+
+    /*
+      A control that only appears under a pointer is not there at all for a
+      finger - but it was still taking its room. The track header is 103 px
+      wide and the delete button it hides until hover took 44 of them, so
+      "Video 1" came out "Vide..." on the phone with half the header empty
+      beside it. Everything these buttons do is on the long-press menu.
+    */
+    [data-hover-only] {
+      display: none;
+    }
+
+    /*
+      Two more measured on the device and left behind by the sweep: the
+      thumbnails/list pair in the library header came out 24x20 - a quarter of
+      a target - and the slider beside it 64x16. The slider keeps its drawn
+      width; what grows is the room around it that answers a thumb.
+    */
+    [data-testid^='media-view-'] {
+      min-height: var(--control-h);
+      min-width: var(--control-h);
+    }
+
+    .media-zoom input[type='range'] {
+      min-height: var(--control-h);
+    }
+
+    /*
       The switch is 26x16 - a target of 7 mm by 4. It is drawn rather than
       composed, with the thumb painted as a radial gradient in the background,
       so growing it means growing the painting with it: the track, the cell the

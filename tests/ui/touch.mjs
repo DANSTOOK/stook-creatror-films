@@ -553,6 +553,71 @@ async function main() {
       !menuAbajo.error && menuAbajo.abajo <= menuAbajo.ventana - 48 && menuAbajo.arriba >= 40,
       menuAbajo.error ?? `${menuAbajo.entradas} entradas de ${menuAbajo.arriba} a ${menuAbajo.abajo}, ventana ${menuAbajo.ventana}`);
 
+
+    /* 15. La agarradera de girar, con un clip que llena el cuadro ---------------------------- */
+    console.log('15. the rotate grip on a clip that fills the frame');
+    // Encontrado en el teléfono: el brazo de girar sale 38px del borde de
+    // arriba y el lienzo del gizmo sólo llega a 20, así que un SVG lo
+    // recortaba ENTERO. Con un vídeo a escala 1 -lo normal- no había manera
+    // de girar la imagen con el dedo: la zona medía 1px por 1px mientras las
+    // otras ocho medían de 37 a 48.
+    const girar = await window.evaluate(async () => {
+      const tienda = window.__scfStore.getState();
+      const clips = Object.values(tienda.project.clips);
+      // Uno de vídeo, que es el que llena el cuadro.
+      const lleno = clips.find((clip) => {
+        const activo = tienda.assets.find((a) => a.uri === clip.sourceUri);
+        return activo && activo.kind === 'video';
+      }) ?? clips[0];
+      if (!lleno) return { error: 'no hay clips' };
+      tienda.setCurrentFrame(lleno.startFrame + Math.floor(lleno.durationFrames / 2));
+      tienda.selectClips([lleno.id]);
+      await new Promise((listo) => setTimeout(listo, 500));
+
+      const rotar = document.querySelector('[data-testid="viewport-handle-rotate"]');
+      if (!rotar) {
+        return {
+          error: `el gizmo no está dibujado (clip ${lleno.id}, fotograma ${window.__scfStore.getState().project.currentFrame},`
+            + ` seleccionados ${window.__scfStore.getState().ui.selectedClipIds.length})`,
+        };
+      }
+      const caja = rotar.getBoundingClientRect();
+      const cx = Math.round(caja.left + caja.width / 2);
+      const cy = Math.round(caja.top + caja.height / 2);
+      const lienzo = rotar.ownerSVGElement.getBoundingClientRect();
+      // Quién contesta en su centro, y cuánto a su alrededor.
+      const suyo = (elemento) => {
+        for (let nodo = elemento; nodo; nodo = nodo.parentElement) {
+          if (nodo === rotar) return true;
+          if (nodo.tagName === 'g' && nodo.contains(rotar)) return true;
+        }
+        return false;
+      };
+      const mide = (dx, dy) => {
+        let pasos = 0;
+        for (let i = 1; i <= 40; i += 1) {
+          const x = cx + dx * i;
+          const y = cy + dy * i;
+          if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) break;
+          if (!suyo(document.elementFromPoint(x, y))) break;
+          pasos = i;
+        }
+        return pasos;
+      };
+      return {
+        contestaEnSuCentro: suyo(document.elementFromPoint(cx, cy)),
+        zona: { ancho: mide(-1, 0) + mide(1, 0) + 1, alto: mide(0, -1) + mide(0, 1) + 1 },
+        dentroDelLienzo: caja.top >= lienzo.top && caja.bottom <= lienzo.bottom
+          && caja.left >= lienzo.left && caja.right <= lienzo.right,
+      };
+    });
+    check('the rotate grip is inside the overlay that draws it, not cut off by its edge',
+      !girar.error && girar.dentroDelLienzo,
+      girar.error ?? `dentro: ${girar.dentroDelLienzo}`);
+    check('and a finger landing on it reaches the grip, not what is behind',
+      !girar.error && girar.contestaEnSuCentro && girar.zona.ancho >= 24 && girar.zona.alto >= 24,
+      girar.error ?? `centro: ${girar.contestaEnSuCentro}, zona ${girar.zona.ancho}x${girar.zona.alto}px`);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

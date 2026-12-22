@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+
+import { pushBackLayer } from '@renderer/layout/backStack';
 import { X, type LucideIcon } from 'lucide-react';
 import { useT } from '@renderer/i18n';
 
@@ -145,7 +147,14 @@ export function Dialog({
     };
     window.addEventListener('keydown', onKeyDown, true);
 
+    // The phone's Back button closes this, not the app. Same rule as Escape
+    // above, including the refusal while closing would lose work.
+    const releaseBack = pushBackLayer(() => {
+      if (dismissibleRef.current) closeRef.current();
+    });
+
     return () => {
+      releaseBack();
       window.removeEventListener('keydown', onKeyDown, true);
       const index = openDialogs.indexOf(token);
       if (index >= 0) openDialogs.splice(index, 1);

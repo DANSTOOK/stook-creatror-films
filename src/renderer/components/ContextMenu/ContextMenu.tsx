@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+import { pushBackLayer } from '@renderer/layout/backStack';
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react';
 import { leaveGhost } from '@renderer/motion/ghost';
 import { TOUCH_TARGET_PX } from '@renderer/layout/pointerTargets';
@@ -194,6 +196,13 @@ export function ContextMenu({ x, y, items, keyboard = false, label, onClose }: C
   useEffect(() => {
     panelRefs.current[focusLevel]?.focus({ preventScroll: true });
   }, [focusLevel, levels.length]);
+
+  // The phone's Back button closes the menu, not the app. Read through a ref
+  // so the entry is pushed once, when the menu opens, and not again for every
+  // submenu that opens inside it: the whole menu is one layer.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => pushBackLayer(() => closeRef.current()), []);
 
   const run = useCallback(
     (item: ContextMenuItem) => {

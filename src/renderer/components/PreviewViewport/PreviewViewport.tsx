@@ -41,7 +41,7 @@ import { onWorkspace } from '@renderer/workspaces/workspaces';
 import { PREVIEW_QUALITIES, type PreviewQuality } from '@renderer/engine/previewSize';
 import { DetachButton } from '@renderer/components/Layout/DetachButton';
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore';
-import { MENU_IMPORT_EVENT } from '@renderer/components/MediaLibrary/MediaLibrary';
+import { invokeMenuCommand } from '@renderer/menuCommand';
 import { ASPECTS, aspectOf, frameForAspect, isAspectId } from './aspect';
 import { refitForFrame } from '@renderer/edit/frameShape';
 
@@ -471,7 +471,7 @@ export function PreviewViewport(): JSX.Element {
                   className="tool-button pointer-events-auto mt-1 bg-accent/15 text-accent-hover ring-1 ring-accent/40 hover:bg-accent/25"
                   onClick={() => {
                     if (hasNativeBridge()) window.filmora.appMenuInvoke('import');
-                    else window.dispatchEvent(new Event(MENU_IMPORT_EVENT));
+                    else invokeMenuCommand('import');
                   }}
                 >
                   <Upload size={14} />

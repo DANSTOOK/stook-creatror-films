@@ -28,7 +28,7 @@ import {
 import { TitleTextEditor } from './TitleTextEditor';
 import { TitleToolbar } from './TitleToolbar';
 import { hasClipFx, legacyBase, placeAnimatedClip } from '@renderer/fx/motion/apply';
-import { TOUCH_TARGET_PX, gripGrabPx } from '@renderer/layout/pointerTargets';
+import { TOUCH_RADIUS_PX, TOUCH_TARGET_PX, gripGrabPx } from '@renderer/layout/pointerTargets';
 import { useCoarsePointer } from '@renderer/layout/useCoarsePointer';
 import type { ClipTransform } from '@shared/types';
 
@@ -457,13 +457,45 @@ export function ViewportControls(): JSX.Element | null {
   const corners = selected ? quadCorners(selected.transform, frame, selected.layer) : [];
   const grips = withGrips && selected ? handlePositions(selected.transform, frame, selected.layer) : null;
   const pivot = withGrips && selected ? anchorPosition(selected.transform, frame, selected.layer) : null;
+  /*
+    The rotate grip, outside the frame's top edge - or inside it, when there
+    is no outside to put it in.
+
+    The arm reaches further than the overlay does: 38px for a finger against
+    20px of overflow, 26 against 14 for a mouse. An SVG clips to its own
+    viewport, so for any clip that fills the frame - a video at scale 1, the
+    ordinary case - the grip was drawn past the edge of the overlay and cut
+    off whole: not faint, not half there, gone, and with it every way to
+    rotate the picture by hand. Measured on the phone: the grip's geometry
+    said y 84-97, the overlay started at 109, and a press at its centre
+    landed on the zoom control behind it. Its grab zone came back 1px by 1px
+    while the other eight measured 37 to 48.
+
+    Widening the overflow to fit the arm is the wrong fix: on a phone the
+    picture leaves 8px between itself and the viewer's toolbar, so an overlay
+    deep enough to hold the arm would reach over the toolbar and take presses
+    meant for it. The arm turns inward instead, and the grip sits the same
+    distance inside the top edge - still on the edge it turns, still the only
+    round one, and now a thumb can reach it.
+  */
   const rotateGrip =
     grips && pivot
       ? (() => {
           const away = { x: grips.top.x - pivot.x, y: grips.top.y - pivot.y };
           const size = Math.hypot(away.x, away.y) || 1;
           const reach = (coarse ? ROTATE_ARM_TOUCH_CSS_PX : ROTATE_ARM_CSS_PX) * projectPxPerCssPx;
-          return { x: grips.top.x + (away.x / size) * reach, y: grips.top.y + (away.y / size) * reach };
+          const step = { x: (away.x / size) * reach, y: (away.y / size) * reach };
+          // Room for the grip itself, not just its centre: half of one drawn
+          // past the edge is half a target.
+          const room = (coarse ? TOUCH_RADIUS_PX : HANDLE_CSS_PX) * projectPxPerCssPx;
+          const inside = (point: Point): boolean =>
+            point.x - room >= -overflow &&
+            point.y - room >= -overflow &&
+            point.x + room <= project.width + overflow &&
+            point.y + room <= project.height + overflow;
+          const out = { x: grips.top.x + step.x, y: grips.top.y + step.y };
+          if (inside(out)) return out;
+          return { x: grips.top.x - step.x, y: grips.top.y - step.y };
         })()
       : null;
 

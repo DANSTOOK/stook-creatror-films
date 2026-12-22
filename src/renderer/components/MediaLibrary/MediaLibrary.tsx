@@ -177,6 +177,33 @@ const LIBRARY_TAB_TIP: Record<LibraryTab, MessageKey> = {
 export const MENU_IMPORT_EVENT = 'scf:menu-import';
 
 /**
+ * An import asked for while the panel was away, until the panel takes it.
+ *
+ * The same latch as the library tabs below, for the same reason, and found
+ * the same way round: on a phone only the panel on screen is mounted, so the
+ * menu's Import - and the button in the empty viewer - were shouting at a
+ * component that did not exist. Measured on the device: with the timeline on
+ * screen the page held no `input[type=file]` at all, and the button did
+ * nothing, with nothing to show for it.
+ *
+ * So the request waits here. The panel is brought forward by the router, and
+ * finds it waiting when it arrives.
+ */
+let importWanted = false;
+
+export function requestImport(): void {
+  importWanted = true;
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(MENU_IMPORT_EVENT));
+}
+
+/** The import asked for while the panel was away, once. */
+function takeRequestedImport(): boolean {
+  const wanted = importWanted;
+  importWanted = false;
+  return wanted;
+}
+
+/**
  * The room under the clips is where more go: a place to drop or click, the
  * height that is left - a few clips in a tall panel or a window of its own no
  * longer sit over an empty void. It says as much as fits: the whole
@@ -361,6 +388,10 @@ export function MediaLibrary(): JSX.Element {
 
   /** Native dialog under Electron, file picker everywhere else. */
   const handleImportClick = useCallback(() => {
+    // Taken whether it was latched or not: the panel is here now, so a later
+    // one must not find the same request still waiting and open a second
+    // picker.
+    takeRequestedImport();
     // What is imported lands in Media: show it there.
     setTab('media');
     if (hasNativeBridge()) {
@@ -373,6 +404,13 @@ export function MediaLibrary(): JSX.Element {
   useEffect(() => {
     window.addEventListener(MENU_IMPORT_EVENT, handleImportClick);
     return () => window.removeEventListener(MENU_IMPORT_EVENT, handleImportClick);
+  }, [handleImportClick]);
+
+  // An import asked for before this panel existed (see requestImport). The
+  // latch is emptied by the first read, so this runs once however often the
+  // callback is rebuilt.
+  useEffect(() => {
+    if (takeRequestedImport()) handleImportClick();
   }, [handleImportClick]);
 
   const handleFolderClick = useCallback(() => {

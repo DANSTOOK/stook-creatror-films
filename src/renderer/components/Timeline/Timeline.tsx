@@ -2327,6 +2327,12 @@ export function Timeline(): JSX.Element {
                     </button>
                     <button
                       type="button"
+                      // Nothing on a touch screen: it only ever appears under a
+                      // pointer, and a finger is not one. It was still taking
+                      // its width there - 44 of the header's 103 px, which is
+                      // why the phone showed "Vide..." for "Video 1". Deleting
+                      // a track is on the long-press menu.
+                      data-hover-only
                       // On a low row it floats over the end of the name, so the name has the room until the pointer comes.
                       className={`tool-button tool-button-dense shrink-0 opacity-0 hover:text-red-400 focus-visible:opacity-100 group-hover:opacity-100 ${low ? 'absolute right-0 top-1/2 -translate-y-1/2 bg-panel-800' : ''}`}
                       title={t('timeline.deleteTrack')}

@@ -79,7 +79,8 @@ import { t, useLanguageStore } from './i18n';
 import { notify } from './notifications/notifications';
 import { Toaster } from './notifications/Toaster';
 import { TooltipLayer } from './components/Tooltip/Tooltip';
-import { MENU_IMPORT_EVENT } from './components/MediaLibrary/MediaLibrary';
+import { requestImport } from './components/MediaLibrary/MediaLibrary';
+import { MENU_COMMAND_EVENT } from './menuCommand';
 import type { MenuCommand } from '@shared/types/ipc';
 import { historyStep } from './history/burst';
 
@@ -541,6 +542,17 @@ export default function App(): JSX.Element {
 
   // Kept in a ref so the listener is registered once and always runs the
   // current actions.
+  // A button in the page asking for a command, where there is no menu to ask
+  // through (Android). Registered once; it reads the ref like the menu does.
+  useEffect(() => {
+    const run = (event: Event): void => {
+      const command = (event as CustomEvent<MenuCommand>).detail;
+      if (command) runMenuCommand.current(command);
+    };
+    window.addEventListener(MENU_COMMAND_EVENT, run);
+    return () => window.removeEventListener(MENU_COMMAND_EVENT, run);
+  }, []);
+
   const runMenuCommand = useRef<(command: MenuCommand) => void>(() => undefined);
   runMenuCommand.current = (command) => {
     const session = useSessionStore.getState();
@@ -566,7 +578,11 @@ export default function App(): JSX.Element {
         // The media panel owns importing; bring it back first if it was put away.
         setHidden((current) => ({ ...current, media: false }));
         if (compact) setRevealed((current) => ({ ...current, media: true }));
-        window.setTimeout(() => window.dispatchEvent(new Event(MENU_IMPORT_EVENT)), 0);
+        // And on a phone, where only one panel is mounted at a time, put away
+        // is not a state the panel is in: it does not exist. Bringing it back
+        // means making it the panel on screen.
+        setPhonePanel('media');
+        requestImport();
         return;
       case 'export':
         if (exportAvailable) setExportOpen(true);

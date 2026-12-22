@@ -1410,3 +1410,103 @@ desde la página y una prueba no tendría forma de poner ahí una barra de 48 px
 Medido en 390×844 con 40 arriba y 48 abajo, abriendo el menú de una pista a
 10 px del borde inferior: antes de 536 a **834** -38 px por debajo del tope de
 796-; ahora de 490 a **788**. Queda como comprobación 14 de `touch.mjs`.
+
+## Seis fallos que sólo aparecieron con el teléfono enchufado (22 dic 2026)
+
+Hasta aquí todo se había medido en el panel del navegador a 384 px con el
+puntero grueso simulado. El `editor-v9` se probó por primera vez **en el
+aparato** (SM-S948B, Android 17), hablando con su WebView por CDP:
+
+```
+adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>
+```
+
+El WebView del APK de depuración abre ese zócalo, así que desde el PC se puede
+medir y pulsar sobre la aplicación que está corriendo en el teléfono. Ventana
+real: **384×832 CSS**, dpr 3,75, `--safe-top: 40px`, `--safe-bottom: 48px`,
+`(pointer: coarse)` cierto y `(hover: hover)` **falso**. Esa última es la que
+destapó dos de los seis.
+
+Lo que salió bien, y queda comprobado en el aparato y no por simulación:
+
+- La pantalla de inicio **se desplaza con el dedo**: 0 → 649, que es su tope
+  exacto. La fila del idioma acaba en 712 con la barra empezando en 784, y el
+  selector nativo de Android se abre y cambia el idioma de verdad.
+- El menú de pulsación larga: 9 entradas de 383 a 681, entero entre las dos
+  barras, con «Eliminar pista» alcanzable.
+- **Importar desde la galería funciona.** Se abre el selector de Android
+  (Galería, Fotos, Drive) y el vídeo entra en la biblioteca.
+- Ocho de las nueve agarraderas del gizmo contestan entre 37 y 48 px.
+
+### 1. La agarradera de girar no se podía tocar
+
+La novena contestaba **1 px por 1 px**, y en su propio centro la pulsación
+caía en el selector de zoom que tiene detrás.
+
+El brazo de girar mide 38 px para un dedo (26 para un ratón) y el lienzo del
+gizmo sólo sobresale 20 del cuadro (14 para un ratón). Un `<svg>` recorta por
+su propio borde, así que para **cualquier clip que llene el cuadro** -un vídeo
+a escala 1, el caso normal- la agarradera se dibujaba fuera y se perdía
+entera. No tenue, no a medias: no estaba. En el teléfono su geometría decía
+y 84-97 y el lienzo empezaba en 109.
+
+No se arregla ensanchando el lienzo: en vertical la imagen deja 8 px hasta la
+barra de herramientas del visor, así que un lienzo bastante hondo para el
+brazo se montaría encima de ella y le robaría las pulsaciones. **El brazo se
+vuelve hacia dentro** cuando no cabe fuera, a la misma distancia del borde de
+arriba. Comprobación 15 de `touch.mjs`: zona de 81×81 px, dentro del lienzo.
+
+### 2. «Añadir medios» no hacía nada
+
+En el teléfono sólo se monta **un panel**, y es la biblioteca la que escucha
+`MENU_IMPORT_EVENT` y la que tiene el `input[type=file]`. Con la línea de
+tiempo en pantalla la biblioteca no existe: la página no tenía ninguna entrada
+de ficheros y el botón del visor vacío gritaba a un componente que no estaba.
+Sin error, sin aviso, sin nada.
+
+Ahora los botones de la página piden el **comando** (`menuCommand.ts`), no la
+acción, y es el router de `App` -que siempre está montado- quien sabe que
+«importar» necesita traer antes el panel. Y como en el teléfono «guardado» no
+es un estado del panel sino que no existe, traerlo significa hacerlo el panel
+en pantalla. La petición espera en un pestillo (`requestImport`), igual que ya
+esperaban las pestañas de la biblioteca y por la misma razón.
+
+### 3. El botón Atrás cerraba la aplicación
+
+Pulsar Atrás con el menú de una pista abierto cerró el editor entero, proyecto
+incluido. wry manda el Atrás al historial del WebView -`goBack()` si hay a
+dónde ir, y si no deja que la actividad termine- y esta es una página que
+nunca navega, así que **todos los Atrás eran el último**.
+
+`backStack.ts`: una capa que se puede cerrar -menú, diálogo- empuja una
+entrada mientras está abierta, y Atrás se la gasta a ella en vez de a la
+aplicación. La entrada se devuelve cuando la capa se cierra por cualquier otro
+camino, para que no quede ninguna muerta que haga que un Atrás no haga nada.
+La invariante es una **cuenta**, no un orden: una entrada nuestra por capa
+abierta, así cuadra aunque se cierre primero la de abajo. Seis casos en
+`tests/BackButton.test.ts`.
+
+### 4. Las filas del menú medían 28 px
+
+La misma trampa que `h-control-dense` ya tenía documentada una talla más
+abajo: `h-control` lleva los 28 px escritos dentro de la clase de Tailwind, y
+la variable que el puntero grueso sube a 44 no la tocaba. Nueve filas de 28 px
+-once milímetros- con «Eliminar pista» entre ellas. Un suelo en el bloque de
+`(pointer: coarse)` las arregla todas de golpe.
+
+### 5. «Pista de vídeo» se leía «Víde…»
+
+La cabecera mide 103 px y el nombre salía recortado a unos 35, con media
+cabecera vacía al lado. Lo que faltaba se lo llevaba el botón de borrar, que
+es `opacity-0` hasta que pasas el ratón por encima: **en un teléfono no hay
+ratón**, así que no aparecía nunca y aun así ocupaba sus 44 px.
+
+`[data-hover-only] { display: none }` bajo puntero grueso. Lo que hacía está
+en el menú de pulsación larga, que es como se llega a él con el dedo.
+
+### 6. Dos objetivos que se saltó el barrido
+
+Medidos en el aparato: el par rejilla/lista de la cabecera de la biblioteca,
+**24×20 px**, y el deslizador del tamaño de miniatura, **64×16**. Suelo para
+los dos; el deslizador conserva su ancho dibujado y crece sólo el sitio que
+contesta.
