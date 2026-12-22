@@ -157,9 +157,9 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
       <div aria-hidden className="scf-glow scf-glow-a pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full" />
       <div aria-hidden className="scf-glow scf-glow-b pointer-events-none absolute -bottom-48 right-[-120px] h-[600px] w-[600px] rounded-full" />
 
-      <div className="relative flex h-full w-full gap-8 px-10 py-9">
+      <div className="scf-home-columns relative flex h-full w-full gap-8 px-10 py-9">
         {/* Start something */}
-        <section className="flex w-[340px] shrink-0 flex-col gap-5">
+        <section className="scf-home-start flex w-[340px] shrink-0 flex-col gap-5">
           <header className="scf-rise flex items-center gap-3" style={stagger(0)}>
             <img src={LOGO_URL} alt="" className="h-11 w-11 rounded-panel shadow-lg shadow-black/40" draggable={false} />
             <div>
@@ -311,8 +311,8 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
         </section>
 
         {/* Carry on */}
-        <section className="flex min-w-0 flex-1 flex-col">
-          <div className="scf-rise mb-6 flex gap-3" style={stagger(0)}>
+        <section className="scf-home-carry flex min-w-0 flex-1 flex-col">
+          <div className="scf-home-actions scf-rise mb-6 flex gap-3" style={stagger(0)}>
             <button
               type="button"
               data-testid="home-create"
@@ -398,7 +398,7 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
             )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="scf-home-recent min-h-0 flex-1 overflow-y-auto pr-1">
             {recent === null ? null : recent.length === 0 ? (
               // The whole area beside the new-project column, not a 256px box at
               // its top: on a 1080p screen that box left the rest of the page an

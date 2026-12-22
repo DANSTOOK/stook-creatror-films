@@ -1020,3 +1020,37 @@ puntero grueso o de un ancho que ningún escritorio tiene. 1280×800 queda igual
 control por control, verificado con captura.
 
 **Publicado como `editor-v3`.**
+
+## La pantalla de inicio nunca se enteró de nada (21 dic 2026)
+
+`editor-v3` arregló el editor y el teléfono lo confirmó: de lado la imagen va
+al costado de la línea de tiempo, se importa una grabación de pantalla, se
+reproduce, el Inspector responde y la Biblioteca enseña su clip. Pero la
+pantalla de inicio volvió igual que antes — «no es nada interactivo».
+
+No estaba congelada. **La mayor parte no estaba en la pantalla.**
+
+Es dos columnas dentro de un `overflow-hidden`: el formulario de proyecto
+nuevo a 340 px fijos, y al lado Crear, En blanco, Abrir y los proyectos
+recientes. En un escritorio las dos caben de alto y el recorte no se ve nunca.
+En el teléfono sí, y es peor que un recorte: **sin nada que desplazar, lo que
+no cabía simplemente no existía**. De lado el formulario se cortaba en
+«Format» y el botón Crear quedaba reducido a una tira con Abrir cortado por el
+borde. No había forma de llegar a ninguno de los dos.
+
+Por debajo de 900 px de ancho o 520 de alto:
+
+- las dos columnas se vuelven una sola que **se desplaza**, con 16 px de
+  margen en vez de 40;
+- **el orden se invierte**: Crear, En blanco, Abrir y los recientes arriba, los
+  ajustes que usan debajo. Apilado tal como está escrito, Crear caía a 740 px
+  en una columna con 316 a la vista — cuatro pantallas bajo el pliegue. El
+  botón lleva su propio resumen («16:9 · 1920×1080 · 30 fps · …»), así que
+  sigue diciendo qué va a crear;
+- los tres botones grandes **envuelven** en vez de compartir una fila que no
+  los aguanta: Crear a todo lo ancho, En blanco y Abrir debajo a medias;
+- la lista de recientes deja de ser un desplazador dentro del desplazador —
+  eran 256 px de hueco vacío y una trampa para el dedo;
+- los cinco chips del kit suben de 28 px al suelo táctil.
+
+Escritorio a 1280×800: las dos columnas, intactas.

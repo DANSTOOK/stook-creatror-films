@@ -917,6 +917,11 @@
       min-height: 32px;
     }
 
+    /* The kit chips on the start screen: five in a row, 28 px tall. */
+    [data-testid^='home-kit-'] {
+      min-height: var(--control-h);
+    }
+
     /*
       The same mistake as the splitter, in the media panel: the buttons over a
       clip's corner - add at the playhead, remove - are drawn transparent and
@@ -1691,6 +1696,93 @@ section[data-section] > [id^='inspector-section-'],
  * La regla mira la ALTURA de la ventana y no el ancho, porque es la altura la
  * que falta: la misma pantalla de pie tiene sitio de sobra para el texto.
  */
+/*
+  The start screen, on a phone.
+
+  It is two columns inside an overflow-hidden: the new-project form at a fixed
+  340 px, and beside it Create, Blank, Open and the recent projects. On a
+  desktop both columns fit the height and the clipping never shows.
+
+  On the phone it does, and it is worse than clipping: with nothing to scroll,
+  whatever did not fit was simply gone. Sideways the form ran off the bottom
+  at "Format" and the Create button was squeezed to a sliver with Open cut off
+  by the screen's edge - there was no way to reach either. That is what "the
+  home screen is not interactive" meant. It was not frozen; most of it was
+  not on the screen.
+
+  So on a phone the columns become one column that scrolls, the padding comes
+  down from 40 px to 16, and the three big buttons wrap instead of sharing a
+  row that cannot hold them: Create across the top, Blank and Open side by
+  side under it.
+*/
+@media (max-width: 899px), (max-height: 520px) {
+  .scf-home {
+    overflow-y: auto;
+  }
+
+  .scf-home-columns {
+    height: auto;
+    min-height: 100%;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .scf-home-start,
+  .scf-home-carry {
+    width: 100%;
+    flex: none;
+  }
+
+  /*
+    And in the other order. Stacked as they are written, Create lands 740 px
+    down a column with 316 px in view: four screens below the fold, under the
+    whole of the new-project form. On a phone the thing you came to do goes
+    first - Create, Blank, Open and the recent projects at the top, the
+    settings they use underneath. The button carries its own summary of them,
+    so it still says what it is about to make.
+  */
+  .scf-home-carry {
+    order: 1;
+  }
+
+  /*
+    The recent projects are their own scroller inside the column, which on a
+    desktop keeps the list from pushing Create off the screen. Stacked on a
+    phone the page already scrolls, so a scroller inside it is a 256 px hole
+    when the list is empty and a trap for a finger when it is not.
+  */
+  .scf-home-recent {
+    flex: none;
+    overflow-y: visible;
+  }
+
+  .scf-home-start {
+    order: 2;
+  }
+
+  /* The language row is pushed to the foot of a column that no longer has one. */
+  .scf-home-start > label:last-child {
+    margin-top: 0;
+  }
+
+  .scf-home-actions {
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+
+  .scf-home-actions > button:first-child {
+    flex-basis: 100%;
+    height: 92px;
+  }
+
+  .scf-home-actions > button:not(:first-child) {
+    height: 92px;
+    width: auto;
+    flex: 1 1 0;
+  }
+}
+
 /*
   The bar under the picture, on a narrow window.
 
