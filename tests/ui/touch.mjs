@@ -510,6 +510,49 @@ async function main() {
       barras.sin.altoBarra === 44 && barras.sin.huecoAbajo === 0 && barras.vuelta.altoBarra === 44 && barras.vuelta.huecoAbajo === 0,
       `sin barras: barra ${barras.sin.altoBarra}px, hueco ${barras.sin.huecoAbajo}px; al quitarlas ${barras.vuelta.altoBarra}/${barras.vuelta.huecoAbajo}`);
 
+
+    /* 14. Un menú largo con las barras puestas ------------------------------------------------ */
+    console.log('14. a long-press menu with the bars in place');
+    // El menú de una pista -donde vive "Eliminar pista", que un dedo no tiene
+    // otra forma de alcanzar- se coloca desde un script, con innerHeight por
+    // todo límite. Y innerHeight cuenta la franja de detrás de las barras.
+    const menuAbajo = await window.evaluate(async () => {
+      const raiz = document.documentElement;
+      raiz.style.setProperty('--safe-top', '40px');
+      raiz.style.setProperty('--safe-bottom', '48px');
+      // La línea de tiempo, que es donde viven las pistas: en el teléfono
+      // sólo hay un panel a la vista y puede no ser este.
+      document.querySelector('[data-testid="phone-tab-timeline"]')?.click();
+      await new Promise((listo) => setTimeout(listo, 400));
+      const cabecera = document.querySelector('[data-testid^="track-header-"]');
+      if (!cabecera) return { error: 'sin cabecera de pista' };
+      // Abierto a un dedo del borde de abajo, que es donde se pierde.
+      cabecera.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        clientX: 12,
+        clientY: window.innerHeight - 10,
+      }));
+      await new Promise((listo) => setTimeout(listo, 400));
+      const menu = document.querySelector('.scf-menu');
+      const caja = menu ? menu.getBoundingClientRect() : null;
+      const salida = caja
+        ? {
+            arriba: Math.round(caja.top),
+            abajo: Math.round(caja.bottom),
+            ventana: window.innerHeight,
+            entradas: menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]').length,
+          }
+        : { error: 'no se abrió el menú' };
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await new Promise((listo) => setTimeout(listo, 250));
+      raiz.style.removeProperty('--safe-top');
+      raiz.style.removeProperty('--safe-bottom');
+      return salida;
+    });
+    check('a menu opened at the bottom edge stops above the navigation bar, and below the status bar',
+      !menuAbajo.error && menuAbajo.abajo <= menuAbajo.ventana - 48 && menuAbajo.arriba >= 40,
+      menuAbajo.error ?? `${menuAbajo.entradas} entradas de ${menuAbajo.arriba} a ${menuAbajo.abajo}, ventana ${menuAbajo.ventana}`);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);

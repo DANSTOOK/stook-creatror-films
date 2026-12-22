@@ -1383,3 +1383,30 @@ arregla todos.
 `vitest` 2176 en 177 ficheros. Baterías: `run` 127/127, `viewer-select` 9/9,
 `touch` 28/28, `playhead-layers` 20/20, `interface-motion` 18/18,
 `export-simple` 7/7, `android-arranque` 15/15.
+
+## El menú largo acababa debajo de la barra de navegación (21 dic 2026)
+
+Los menús se colocan desde un script (`ContextMenu.place`), y lo único que
+tenían por límite era `innerWidth`/`innerHeight` con un margen de 8 px. En
+Android la ventana va de borde a borde: `innerHeight` cuenta la franja de
+detrás de la barra de estado y la de navegación como si fuera sitio. Así que
+un menú abierto cerca del borde de abajo terminaba con sus últimas entradas
+debajo de la barra -y el menú de pulsación larga es la única forma que tiene un
+dedo de llegar a algunas cosas, "Eliminar pista" entre ellas-.
+
+Los cuatro bordes ahora entran además por lo que ocupan las barras, y un menú
+volcado -el que crece hacia arriba desde el punto- se sube además lo que haga
+falta: volcado, el menú acaba *en* el punto, que es lo correcto hasta que el
+punto mismo cae dentro de la franja de la barra.
+
+**Cómo se leen las barras desde un script.** No se puede: una propiedad
+personalizada que guarda un `env()` se devuelve como el texto
+`env(safe-area-inset-top, 0px)`, no como una longitud. `safeInsets()` las mide
+-una caja escondida cuyo relleno son las cuatro variables, leído como píxeles
+usados- y lo hace **a través de las variables**, no de `env()` directamente,
+por la misma razón por la que la interfaz las usa: `env()` no se puede fingir
+desde la página y una prueba no tendría forma de poner ahí una barra de 48 px.
+
+Medido en 390×844 con 40 arriba y 48 abajo, abriendo el menú de una pista a
+10 px del borde inferior: antes de 536 a **834** -38 px por debajo del tope de
+796-; ahora de 490 a **788**. Queda como comprobación 14 de `touch.mjs`.

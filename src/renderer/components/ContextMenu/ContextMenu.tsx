@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Check, ChevronRight, type LucideIcon } from 'lucide-react';
 import { leaveGhost } from '@renderer/motion/ghost';
 import { TOUCH_TARGET_PX } from '@renderer/layout/pointerTargets';
+import { safeInsets, type SafeInsets } from '@renderer/layout/safeInsets';
 
 /**
  * Menus: right-click menus, and the menus that drop from a button (the
@@ -72,36 +73,61 @@ const MARGIN = 8;
  * window it is open in, which is a panel's own window when the panel has been
  * moved to another screen (Layout/PanelWindow).
  */
-/** The tallest a menu may be: the window, less a margin at each end. */
-export function menuMaxHeight(viewHeight: number): number {
-  return Math.max(TOUCH_TARGET_PX * 2, viewHeight - MARGIN * 2);
+/**
+ * The tallest a menu may be: the window, less a margin at each end, and less
+ * whatever the system's own bars take (`bars` is the status bar plus the
+ * navigation bar; zero on a desktop, where the window is the window).
+ */
+export function menuMaxHeight(viewHeight: number, bars = 0): number {
+  return Math.max(TOUCH_TARGET_PX * 2, viewHeight - bars - MARGIN * 2);
 }
 
-function place(anchor: Level['anchor'], width: number, height: number, view: Window): { left: number; top: number; origin: string } {
+function place(
+  anchor: Level['anchor'],
+  width: number,
+  height: number,
+  view: Window,
+  insets: SafeInsets,
+): { left: number; top: number; origin: string } {
+  // The four edges a menu may not cross. On a desktop these are the margin
+  // itself; on a phone they also step in past the status and navigation bars,
+  // which are painted over the page rather than beside it - so a menu placed
+  // against `innerHeight` had its last item or two underneath the navigation
+  // bar, and the long-press menu is the only way a finger has of reaching
+  // some of this (deleting a track, for one).
+  const edgeTop = MARGIN + insets.top;
+  const edgeLeft = MARGIN + insets.left;
+  const edgeRight = view.innerWidth - insets.right - MARGIN;
+  const edgeBottom = view.innerHeight - insets.bottom - MARGIN;
+
   // A menu taller than the window is pinned to the top margin and scrolls;
   // flipping it would only move which end is out of reach.
-  if (height >= menuMaxHeight(view.innerHeight)) {
+  if (height >= menuMaxHeight(view.innerHeight, insets.top + insets.bottom)) {
     const left =
       anchor instanceof DOMRect
-        ? anchor.right - 2 + width + MARGIN > view.innerWidth
-          ? Math.max(MARGIN, anchor.left - width + 2)
+        ? anchor.right - 2 + width > edgeRight
+          ? Math.max(edgeLeft, anchor.left - width + 2)
           : anchor.right - 2
-        : Math.max(MARGIN, Math.min(anchor.x, view.innerWidth - width - MARGIN));
-    return { left, top: MARGIN, origin: 'top left' };
+        : Math.max(edgeLeft, Math.min(anchor.x, edgeRight - width));
+    return { left, top: edgeTop, origin: 'top left' };
   }
   if (anchor instanceof DOMRect) {
     // Beside the item, its first entry level with it; to the left when the
     // right has no room, as Windows does.
     const right = anchor.right - 2;
-    const left = right + width + MARGIN > view.innerWidth ? Math.max(MARGIN, anchor.left - width + 2) : right;
-    const top = Math.max(MARGIN, Math.min(anchor.top - 5, view.innerHeight - height - MARGIN));
+    const left = right + width > edgeRight ? Math.max(edgeLeft, anchor.left - width + 2) : right;
+    const top = Math.max(edgeTop, Math.min(anchor.top - 5, edgeBottom - height));
     return { left, top, origin: `top ${left < anchor.left ? 'right' : 'left'}` };
   }
   const { x, y } = anchor;
-  const left = Math.max(MARGIN, Math.min(x, view.innerWidth - width - MARGIN));
+  const left = Math.max(edgeLeft, Math.min(x, edgeRight - width));
   // Near the bottom the menu flips above the cursor rather than being clipped.
-  const flipped = y + height + MARGIN > view.innerHeight;
-  const top = flipped ? Math.max(MARGIN, y - height) : y;
+  const flipped = y + height > edgeBottom;
+  // Flipped, the menu ends AT the point - which is right until the point is
+  // itself inside the strip the navigation bar is painted over, and then the
+  // last entry is under the bar. So the whole box is kept above that edge
+  // either way.
+  const top = Math.max(edgeTop, Math.min(flipped ? y - height : y, edgeBottom - height));
   const horizontal = left < x ? 'right' : 'left';
   return { left, top, origin: `${flipped ? 'bottom' : 'top'} ${horizontal}` };
 }
@@ -154,8 +180,9 @@ export function ContextMenu({ x, y, items, keyboard = false, label, onClose }: C
       const view = element.ownerDocument.defaultView ?? window;
       // Antes de medir, no después: con la altura ya recortada, offsetHeight es
       // la de verdad y place() no cree que el menú es más alto de lo que es.
-      element.style.maxHeight = `${menuMaxHeight(view.innerHeight)}px`;
-      const spot = place(level.anchor, element.offsetWidth, element.offsetHeight, view);
+      const insets = safeInsets(view);
+      element.style.maxHeight = `${menuMaxHeight(view.innerHeight, insets.top + insets.bottom)}px`;
+      const spot = place(level.anchor, element.offsetWidth, element.offsetHeight, view, insets);
       element.style.left = `${spot.left}px`;
       element.style.top = `${spot.top}px`;
       element.style.transformOrigin = spot.origin;
