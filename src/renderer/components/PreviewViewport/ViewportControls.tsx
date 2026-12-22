@@ -28,6 +28,8 @@ import {
 import { TitleTextEditor } from './TitleTextEditor';
 import { TitleToolbar } from './TitleToolbar';
 import { hasClipFx, legacyBase, placeAnimatedClip } from '@renderer/fx/motion/apply';
+import { TOUCH_TARGET_PX, gripGrabPx } from '@renderer/layout/pointerTargets';
+import { useCoarsePointer } from '@renderer/layout/useCoarsePointer';
 import type { ClipTransform } from '@shared/types';
 
 /**
@@ -60,7 +62,20 @@ import type { ClipTransform } from '@shared/types';
  * on a 1.5px fence, which read as a cage around the shot.
  */
 const HANDLE_CSS_PX = 7;
+/**
+ * And how big for a finger.
+ *
+ * The same dots on a phone are a speck on glass: 7 px at this density is
+ * under 1.5 mm. They still are not a cage - 11 px is what CapCut draws - and
+ * the zone that answers the press is bigger again, below.
+ */
+const HANDLE_TOUCH_CSS_PX = 11;
 const ROTATE_ARM_CSS_PX = 26;
+/**
+ * The turn grip has to clear the thumb that is on the top grip, or the two
+ * are one target and the picture turns when it was meant to grow.
+ */
+const ROTATE_ARM_TOUCH_CSS_PX = 38;
 /**
  * A position to a millionth of a pixel: what the sums leave past that is
  * noise, and a picture taken to the centre is at 0, not at 2.8e-14.
@@ -69,6 +84,12 @@ const tidy = (value: number): number => Math.round(value * 1e6) / 1e6 + 0;
 
 /** How far the pointer travels, on screen, before a press becomes a move. */
 const MOVE_THRESHOLD_CSS_PX = 3;
+/**
+ * A finger is not still. Three pixels is a mouse click's worth of slop; a tap
+ * that only means "select this" rolls five or six, so at three the picture
+ * crept every time it was picked.
+ */
+const MOVE_THRESHOLD_TOUCH_CSS_PX = 8;
 /** Shift-rotate lands on multiples of this. */
 const ROTATION_SNAP_DEGREES = 15;
 /**
@@ -80,6 +101,13 @@ const ROTATION_SNAP_DEGREES = 15;
  * inside the panel.
  */
 const OVERFLOW_CSS_PX = 14;
+/**
+ * Further out for a finger, because the grab zones go out with the grips: the
+ * surface clips whatever reaches past its own edge, and a corner grip on a
+ * clip at scale 1 would have had its outer half cut off - the half a thumb
+ * coming from outside the frame lands on.
+ */
+const OVERFLOW_TOUCH_CSS_PX = 20;
 /**
  * How close a moved picture has to come before the magnet takes it, in pixels
  * on screen.
@@ -154,6 +182,8 @@ export function ViewportControls(): JSX.Element | null {
   /** Which guide lines to draw while a drag is held against them. */
   const [guides, setGuides] = useState<{ lines: Guide[]; safe: boolean }>({ lines: [], safe: false });
   const [projectPxPerCssPx, setProjectPxPerCssPx] = useState(1);
+  /** Drawn and grabbed differently under a finger: bigger marks, bigger zones, more slop. */
+  const coarse = useCoarsePointer();
   /** Bumped when fonts finish loading: a title measured before that is measured again. */
   const [fontsLoaded, setFontsLoaded] = useState(0);
 
@@ -218,7 +248,8 @@ export function ViewportControls(): JSX.Element | null {
     return () => observer.disconnect();
   }, [project.width]);
 
-  const overflow = OVERFLOW_CSS_PX * projectPxPerCssPx;
+  const overflowCssPx = coarse ? OVERFLOW_TOUCH_CSS_PX : OVERFLOW_CSS_PX;
+  const overflow = overflowCssPx * projectPxPerCssPx;
 
   const pointerToProject = useCallback(
     (event: { clientX: number; clientY: number }): Point => {
@@ -256,7 +287,8 @@ export function ViewportControls(): JSX.Element | null {
         const delta = { x: pointer.x - drag.startPointer.x, y: pointer.y - drag.startPointer.y };
         // A click that selects is not a move: nothing shifts until the pointer really travels.
         if (!drag.moving) {
-          if (Math.hypot(delta.x, delta.y) < MOVE_THRESHOLD_CSS_PX * projectPxPerCssPx) return;
+          const threshold = coarse ? MOVE_THRESHOLD_TOUCH_CSS_PX : MOVE_THRESHOLD_CSS_PX;
+          if (Math.hypot(delta.x, delta.y) < threshold * projectPxPerCssPx) return;
           drag.moving = true;
         }
         const wanted = movedPosition(drag.startTransform, delta);
@@ -329,7 +361,7 @@ export function ViewportControls(): JSX.Element | null {
     },
     // toKeyframes reads only its arguments.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pointerToProject, setTransformAt, currentFrame, frame, snapping, projectPxPerCssPx],
+    [pointerToProject, setTransformAt, currentFrame, frame, snapping, projectPxPerCssPx, coarse],
   );
 
   const endDrag = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
@@ -420,7 +452,7 @@ export function ViewportControls(): JSX.Element | null {
 
   if (project.width === 0 || project.height === 0) return null;
 
-  const handleSize = HANDLE_CSS_PX * projectPxPerCssPx;
+  const handleSize = (coarse ? HANDLE_TOUCH_CSS_PX : HANDLE_CSS_PX) * projectPxPerCssPx;
   const stroke = 1 * projectPxPerCssPx;
   const corners = selected ? quadCorners(selected.transform, frame, selected.layer) : [];
   const grips = withGrips && selected ? handlePositions(selected.transform, frame, selected.layer) : null;
@@ -430,10 +462,58 @@ export function ViewportControls(): JSX.Element | null {
       ? (() => {
           const away = { x: grips.top.x - pivot.x, y: grips.top.y - pivot.y };
           const size = Math.hypot(away.x, away.y) || 1;
-          const reach = ROTATE_ARM_CSS_PX * projectPxPerCssPx;
+          const reach = (coarse ? ROTATE_ARM_TOUCH_CSS_PX : ROTATE_ARM_CSS_PX) * projectPxPerCssPx;
           return { x: grips.top.x + (away.x / size) * reach, y: grips.top.y + (away.y / size) * reach };
         })()
       : null;
+
+  /**
+   * How far from a grip a press still counts, grip by grip.
+   *
+   * Only for a finger: a mouse keeps the exact mark it can see. Each zone is
+   * capped at half the way to the nearest other grip (gripGrabPx), so a big
+   * picture gives every one of the nine a full touch target and a small one
+   * shares what room there is instead of letting the last-painted grip eat
+   * its neighbours. Circles, not squares: two squares a target apart still
+   * overlap at their diagonals.
+   */
+  /**
+   * The shorter side of the selection's box, on screen: how much room there is
+   * to put grips in.
+   */
+  const boxSideCssPx =
+    grips === null
+      ? Number.POSITIVE_INFINITY
+      : Math.min(
+          Math.hypot(grips.topRight.x - grips.topLeft.x, grips.topRight.y - grips.topLeft.y),
+          Math.hypot(grips.bottomLeft.x - grips.topLeft.x, grips.bottomLeft.y - grips.topLeft.y),
+        ) / projectPxPerCssPx;
+  /**
+   * Whether the four side grips - the ones that stretch one axis - are drawn.
+   *
+   * Always, for a mouse. For a finger, only where the box is at least one
+   * touch target across: a title block is about 30 px tall on a phone, and
+   * nine grips in 30 px leaves each one 14 px, which is nothing to anybody.
+   * Dropping the sides doubles what the corners get, and the corners are the
+   * gesture a phone editor is built on - CapCut draws only those. Stretching
+   * one axis is still there, in the Inspector's own scale fields.
+   */
+  const sideGrips = !coarse || boxSideCssPx >= TOUCH_TARGET_PX;
+  const shownGrips: Handle[] = sideGrips ? [...CORNER_HANDLES, ...EDGE_HANDLES] : [...CORNER_HANDLES];
+
+  const grabRadius = (() => {
+    if (!coarse || !grips) return null;
+    const ring = shownGrips.map((handle) => grips[handle]);
+    if (rotateGrip) ring.push(rotateGrip);
+    return (point: Point): number => {
+      let nearest = Number.POSITIVE_INFINITY;
+      for (const other of ring) {
+        const away = Math.hypot(other.x - point.x, other.y - point.y);
+        if (away > 1e-6 && away < nearest) nearest = away;
+      }
+      return gripGrabPx(handleSize / 2 / projectPxPerCssPx, true, nearest / projectPxPerCssPx) * projectPxPerCssPx;
+    };
+  })();
 
   const editing = editingTitleId ? visible.find((placed) => placed.clip.id === editingTitleId && placed.clip.title) : undefined;
   // Title pixels to the picture on screen: the compositor's own sum, then project pixels to CSS pixels.
@@ -462,10 +542,10 @@ export function ViewportControls(): JSX.Element | null {
         ref={surfaceRef}
         className="absolute"
         style={{
-          left: -OVERFLOW_CSS_PX,
-          top: -OVERFLOW_CSS_PX,
-          width: `calc(100% + ${OVERFLOW_CSS_PX * 2}px)`,
-          height: `calc(100% + ${OVERFLOW_CSS_PX * 2}px)`,
+          left: -overflowCssPx,
+          top: -overflowCssPx,
+          width: `calc(100% + ${overflowCssPx * 2}px)`,
+          height: `calc(100% + ${overflowCssPx * 2}px)`,
           cursor: dragging ? 'grabbing' : 'default',
           touchAction: 'none',
         }}
@@ -580,6 +660,26 @@ export function ViewportControls(): JSX.Element | null {
                   strokeWidth={stroke}
                   vectorEffect="non-scaling-stroke"
                 />
+                {grabRadius && (
+                  // The zone, under the mark: invisible, and the size of a
+                  // fingertip. The mark itself keeps its own handler, so a
+                  // press inside it answers whichever the browser picks.
+                  <circle
+                    cx={rotateGrip.x}
+                    cy={rotateGrip.y}
+                    r={grabRadius(rotateGrip)}
+                    fill="transparent"
+                    style={{ cursor: 'grab' }}
+                    onPointerDown={(event) =>
+                      startDrag(event, {
+                        kind: 'rotate',
+                        grabAngle: angleAround(selected.transform, pointerToProject(event), frame, selected.layer),
+                        startTransform: selected.transform,
+                        placed: selected,
+                      })
+                    }
+                  />
+                )}
                 <circle
                   data-testid="viewport-handle-rotate"
                   cx={rotateGrip.x}
@@ -603,12 +703,17 @@ export function ViewportControls(): JSX.Element | null {
             )}
 
             {grips &&
-              [...CORNER_HANDLES, ...EDGE_HANDLES].map((handle) => {
+              shownGrips.map((handle) => {
                 const grip = grips[handle];
                 const isCorner = CORNER_HANDLES.includes(handle);
+                const start = (event: ReactPointerEvent<SVGElement>): void =>
+                  startDrag(event, { kind: 'scale', handle, startTransform: selected.transform, placed: selected });
                 return (
+                  <g key={handle}>
+                    {grabRadius && (
+                      <circle cx={grip.x} cy={grip.y} r={grabRadius(grip)} fill="transparent" style={{ cursor: cursorFor(handle) }} onPointerDown={start} />
+                    )}
                   <rect
-                    key={handle}
                     data-testid={`viewport-handle-${handle}`}
                     x={grip.x - handleSize / 2}
                     y={grip.y - handleSize / 2}
@@ -620,8 +725,9 @@ export function ViewportControls(): JSX.Element | null {
                     strokeWidth={stroke}
                     vectorEffect="non-scaling-stroke"
                     style={{ cursor: cursorFor(handle) }}
-                    onPointerDown={(event) => startDrag(event, { kind: 'scale', handle, startTransform: selected.transform, placed: selected })}
+                    onPointerDown={start}
                   />
+                  </g>
                 );
               })}
 

@@ -1567,6 +1567,28 @@ html[data-motion='reduced'] button.button-primary:active {
     transform var(--settle-emphasis-bounce) var(--spring-emphasis-bounce);
 }
 
+/*
+  And how big a dialog may get.
+
+  Every one of them but the export asks for a width in fixed pixels - 420,
+  440, 460, 480, 500, 520, 560, 640 - and the phone is 384 across. Centred,
+  a 440 px box hangs 28 px off each edge of a screen that has nothing to
+  scroll sideways: the ✕ is off one side and the primary button off the
+  other. The width each one asks for is right wherever there is room for it,
+  so this is a ceiling and not a replacement - max-width beats width in CSS
+  whatever order the two arrive in.
+
+  The class is written twice because `max-h-[90vh]` is a utility of exactly
+  the same weight, and which of two equal rules wins comes down to which was
+  emitted last. The height works out as the same 90vh on a desktop, where
+  both bars measure zero, and as the window less its bars on a phone - so a
+  footer can no longer sit under the navigation bar.
+*/
+.scf-dialog.scf-dialog {
+  max-width: calc(100vw - 1rem - var(--safe-left) - var(--safe-right));
+  max-height: min(90vh, calc(100vh - 1rem - var(--safe-top) - var(--safe-bottom)));
+}
+
 .scf-dialog[data-closing='true'] {
   opacity: 0;
   transform: translateY(var(--shift-xs)) scale(0.98);

@@ -194,7 +194,10 @@ export function Dialog({
         <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}>{children}</div>
 
         {(footer || footerStart) && (
-          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-panel-700 px-4 py-3">
+          // Wrapping, for the narrow box a phone leaves: three buttons -
+          // "Don't save", Cancel, Save - come to more than 368 px with the
+          // padding, and without this the first of them goes off the side.
+          <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-panel-700 px-4 py-3">
             {footerStart && <div className="mr-auto flex items-center gap-2">{footerStart}</div>}
             {footer}
           </footer>

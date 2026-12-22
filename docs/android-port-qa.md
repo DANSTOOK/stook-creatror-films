@@ -1306,3 +1306,80 @@ tuviera ratón y todas las reglas `pointer: coarse` salen apagadas: 60 falsos
 positivos de 28 px y la fila de herramientas sin su carril. Para mirar una
 tableta de verdad hay que usar 767×1024, que ya no es clase teléfono y sí
 emula dedo. Ahí: cero recortes y cero fuera de pantalla.
+
+## Nueve agarraderas en 30 px, y diecinueve diálogos más anchos que el teléfono (21 dic 2026)
+
+### El marco de transformación en el visor
+
+Lo que se ve al seleccionar un clip -la caja con sus agarraderas, para mover,
+escalar y girar- estaba dibujado para un ratón y sólo para un ratón:
+`HANDLE_CSS_PX = 7`. Siete píxeles en esta pantalla son menos de milímetro y
+medio: no es que no reaccionara, es que no se podía acertar.
+
+Tres cambios, todos sólo bajo `pointer: coarse`:
+
+- **Dibujo**: 7 → 11 px, que es lo que pinta CapCut. El brazo del giro, 26 → 38,
+  porque tiene que librar al pulgar que está en la agarradera de arriba.
+- **Zona de toque**: un círculo transparente debajo de cada marca, con la misma
+  función de arrastre. Círculo y no cuadrado: dos cuadrados separados un
+  objetivo todavía se solapan por sus diagonales.
+- **Umbral del arrastre**: 3 → 8 px. Un dedo no está quieto; a tres píxeles la
+  imagen se movía cada vez que se la seleccionaba.
+
+**El límite que hay que respetar.** Nueve agarraderas no caben todas a 48 px en
+una caja pequeña, y dos zonas que se solapan son *peor* que dos pequeñas: SVG
+le da el toque a la que se pintó al final, así que la primera deja de contestar
+en silencio -la misma trampa que los círculos de acento-. Por eso
+`gripGrabPx(base, coarse, vecina)` corta cada zona a la mitad de la distancia a
+su vecina más cercana: justo donde las dos se tocan y ninguna se ha comido a la
+otra. Y cuando el lado corto de la caja no llega a un objetivo entero (48 px),
+las cuatro agarraderas de los lados -las que estiran un solo eje- no se dibujan:
+en un bloque de título de 30 px de alto, nueve agarraderas dejaban 14 px a cada
+una. Estirar un eje sigue estando en los campos de escala del inspector.
+
+Medido en 384×767, con el dedo emulado:
+
+| caja | agarraderas | zona de cada una |
+| --- | --- | --- |
+| título 146×28 | 5 (cuatro esquinas + giro) | 29 px, el giro 48 |
+| título 234×67 | 9 | 33 px las esquinas, 38-48 los lados |
+
+Antes: 7 px dibujados y 7 de zona, las nueve. Con las nueve forzadas en la caja
+de 28 px de alto, las esquinas medían 14.
+
+### Y los diálogos
+
+`Dialog.tsx` reparte `widthClass` y cada diálogo pide los suyos **en píxeles
+fijos**: 420, 440, 460, 480, 500, 520, 560, 640. Diecinueve de veinte. El
+teléfono mide 384. Centrado, un cuadro de 440 cuelga 28 px por cada lado de una
+pantalla que no tiene nada con qué desplazarse en horizontal: la ✕ fuera por un
+lado y el botón principal fuera por el otro. El único que estaba bien es el de
+exportación, que pide `min(980px, 95vw)`.
+
+Un techo, no un reemplazo -el ancho que pide cada uno es el correcto donde hay
+sitio-, y en `max-width`, que gana a `width` venga en el orden que venga:
+
+```css
+.scf-dialog.scf-dialog {
+  max-width: calc(100vw - 1rem - var(--safe-left) - var(--safe-right));
+  max-height: min(90vh, calc(100vh - 1rem - var(--safe-top) - var(--safe-bottom)));
+}
+```
+
+La clase va dos veces por `max-h-[90vh]`, que pesa exactamente igual. La altura
+sale 90vh en un escritorio -ahí las dos barras miden cero- y la ventana menos
+sus barras en el teléfono, así que un pie de diálogo ya no puede quedar debajo
+de la barra de navegación. El pie, además, ahora envuelve: tres botones
+-"No guardar", Cancelar, Guardar- no caben seguidos en 368 px.
+
+Medido en 384×767: Ajustes 368 px de ancho en x=8, nada de su contenido fuera
+de la caja; "¿Guardar los cambios?" 368×175, los tres botones en una fila de 25
+a 359 y de 44, 44 y 48 px de alto. Y un repaso de los catorce ficheros de
+diálogo: ninguno lleva anchos fijos dentro del cuerpo, así que la regla sola los
+arregla todos.
+
+### Lo que se pasó
+
+`vitest` 2176 en 177 ficheros. Baterías: `run` 127/127, `viewer-select` 9/9,
+`touch` 28/28, `playhead-layers` 20/20, `interface-motion` 18/18,
+`export-simple` 7/7, `android-arranque` 15/15.

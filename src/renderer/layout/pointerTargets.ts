@@ -62,3 +62,20 @@ export function edgeGrabPx(basePx: number, coarse: boolean, spanPx = Number.POSI
 export function pointGrabPx(basePx: number, coarse: boolean): number {
   return coarse ? Math.max(basePx, TOUCH_RADIUS_PX) : basePx;
 }
+
+/**
+ * How far from a grip on a box - a corner or an edge of the transform gizmo -
+ * a finger may land.
+ *
+ * Unlike a marker on the timeline, these come in a ring of nine, and two
+ * grips that overlap are worse than two that are small: SVG gives the press
+ * to whichever was painted last, so the one painted first silently stops
+ * answering. `neighbourPx` is the distance to the nearest other grip, and no
+ * zone reaches more than halfway there - which is the point where the two
+ * meet and neither has swallowed the other.
+ */
+export function gripGrabPx(basePx: number, coarse: boolean, neighbourPx: number): number {
+  if (!coarse) return basePx;
+  const room = neighbourPx > 0 && Number.isFinite(neighbourPx) ? neighbourPx / 2 : Number.POSITIVE_INFINITY;
+  return Math.max(basePx, Math.min(TOUCH_RADIUS_PX, room));
+}
