@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { windowSizeClass, type WindowSizeClass } from './layoutSizes';
+import { useViewportSize } from './useViewportSize';
 
 /**
  * Which of Android's three size classes this window is in, kept up to date.
@@ -10,14 +10,6 @@ import { windowSizeClass, type WindowSizeClass } from './layoutSizes';
  * folds on the first paint and then unfolds.
  */
 export function useWindowSizeClass(): WindowSizeClass {
-  const [size, setSize] = useState<WindowSizeClass>(() =>
-    typeof window === 'undefined' ? 'expanded' : windowSizeClass(window.innerWidth, window.innerHeight),
-  );
-  useEffect(() => {
-    const onResize = (): void => setSize(windowSizeClass(window.innerWidth, window.innerHeight));
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return size;
+  const { width, height } = useViewportSize();
+  return width === 0 ? 'expanded' : windowSizeClass(width, height);
 }

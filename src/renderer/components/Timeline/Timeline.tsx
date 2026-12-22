@@ -2050,7 +2050,7 @@ export function Timeline(): JSX.Element {
             <DetachButton panel="timeline" wordless />
           </span>
         </span>
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-2 font-normal">
+        <div className="scf-tool-strip flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-2 font-normal">
           <div ref={toolIndicator.containerRef} role="radiogroup" aria-label={tr('timeline.tools')} className="toolbar-group relative">
             <span ref={toolIndicator.indicatorRef} aria-hidden className="scf-indicator rounded-control bg-panel-600" />
             {toolButton('select', tr('timeline.toolSelect'), 'V', tr('timeline.toolSelectHint'), MousePointer2)}

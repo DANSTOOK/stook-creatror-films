@@ -65,6 +65,7 @@ import {
   type LayoutKey,
   type PanelLayout,
 } from './layout/layoutSizes';
+import { useViewportSize } from './layout/useViewportSize';
 import { hasNativeBridge } from './media/importMedia';
 import { useProjectActions } from './project/useProjectActions';
 import { useAutosave } from './project/useAutosave';
@@ -145,6 +146,11 @@ export default function App(): JSX.Element {
   // The mixer's window opens as wide as its strips need (Mixer: up to 120px
   // each, and the master), rather than one width for three tracks or twelve.
   const trackCount = useProjectStore((state) => state.project.tracks.length);
+  // What shape the picture is, so a phone held sideways can stop spending
+  // half its width on the black either side of a vertical video.
+  const pictureAspect = useProjectStore((state) =>
+    state.project.height > 0 ? state.project.width / state.project.height : 0,
+  );
   const mixerWindowWidth = Math.min(1280, Math.max(440, (trackCount + 1) * 124 + 32));
 
   const [mixerOpen, setMixerOpenState] = useState(() => {
@@ -204,16 +210,7 @@ export default function App(): JSX.Element {
     bar's buttons then bring one back for as long as it is wanted. What was
     chosen in a wide window is kept for when the window is wide again.
   */
-  const [windowWidth, setWindowWidth] = useState(() => (typeof window === 'undefined' ? 0 : window.innerWidth));
-  const [windowHeight, setWindowHeight] = useState(() => (typeof window === 'undefined' ? 0 : window.innerHeight));
-  useEffect(() => {
-    const onResize = (): void => {
-      setWindowWidth(window.innerWidth);
-      setWindowHeight(window.innerHeight);
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const { width: windowWidth, height: windowHeight } = useViewportSize();
   const compact = isCompactWindow(windowWidth);
   // Which of the three a phone is showing under the picture. Kept while the
   // window is wide again, so turning a tablet does not lose the place.
@@ -470,7 +467,7 @@ export default function App(): JSX.Element {
   const phoneViewerHeightPx = phoneViewerHeight(space.height);
   // De lado, la imagen va al costado del panel y se reparte el ancho.
   const sideBySide = phoneSideBySide(windowWidth, windowHeight);
-  const phoneViewerWidthPx = phoneViewerWidth(space.width);
+  const phoneViewerWidthPx = phoneViewerWidth(space.width, space.height, pictureAspect);
   const dragOrigin = useRef<PanelLayout>(fitted);
   const latest = useRef<PanelLayout>(layout);
   latest.current = layout;

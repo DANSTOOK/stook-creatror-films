@@ -959,6 +959,97 @@
     }
 
     /*
+      A row of tabs that does not fit is swiped, not cut in half.
+
+      The Inspector names six tabs for a video clip - Video, Audio, Speed,
+      Animation, Adjust, Info - and each one is `flex-auto min-w-0`, which
+      means that when the room runs out they all shrink and the last word is
+      cut through its middle. On the phone sideways the panel is about 320 px
+      and "Info" came out as "In", which reads as a bug rather than as a row
+      with more in it. Android's own answer is a scrollable tab row, so that
+      is the answer here: the tabs keep their own width and the row slides.
+
+      Not the phone's three bottom tabs: those fit, and they are spread across
+      the whole width on purpose.
+    */
+    [role='tablist']:not([data-testid='phone-tabs']) {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+
+    [role='tablist']:not([data-testid='phone-tabs'])::-webkit-scrollbar {
+      display: none;
+    }
+
+    [role='tablist']:not([data-testid='phone-tabs']) > [role='tab'] {
+      flex: 0 0 auto;
+      max-width: none;
+    }
+
+    /*
+      Y lo mismo con la barra de la línea de tiempo, que es peor.
+
+      Medido en una tableta de 800 px en vertical: de los controles de esa
+      fila, diez quedaban cortados y el peor se iba 388 px fuera. Voz, Ajuste,
+      el mezclador y los fotogramas clave no estaban escondidos - estaban ahí,
+      detrás del borde, sin forma de llegar a ellos, porque la fila es
+      `overflow-hidden` para que no empuje el resto de la ventana. Eso está
+      bien en un escritorio, donde la fila cabe; con un dedo no cabe nunca,
+      porque cada botón mide 48 px en vez de 28.
+
+      Con el dedo, entonces, la fila se desliza. Y sus grupos dejan de
+      encogerse: un botón encogido es un icono cortado por la mitad.
+    */
+    .timeline-toolbar {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+
+    .timeline-toolbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /*
+      Dentro de la fila nada se encoge y nada se recorta: la fila entera es lo
+      que se desliza.
+
+      El primer intento deslizó sólo el grupo de la izquierda, que es el que
+      lleva `flex-1`. Pero los botones que no se alcanzaban - Voz, el
+      mezclador, los fotogramas clave, Ajuste - están en el grupo de la
+      derecha, fuera de él, y seguían cortados por el panel. Dos barras que
+      se deslizan por separado dentro de la misma fila tampoco es lo que nadie
+      espera tocar. Una sola, entonces.
+    */
+    /*
+      La clase repetida no es un tic: es lo que hace falta para ganar.
+
+      Las reglas de este bloque salen en el fichero ANTES que las utilidades
+      de Tailwind (medido: .flex-1 en el byte 47309, esto en el 30270), y una
+      regla de una sola clase empata con una utilidad de una sola clase. Al
+      empatar manda la última, que es la utilidad. Nombrando la clase dos
+      veces la cuenta sube a dos y deja de empatar, sin tocar el orden del
+      fichero ni marcar nada como !important.
+    */
+    .timeline-toolbar.timeline-toolbar > * {
+      flex: 0 0 auto;
+    }
+
+    /*
+      En ambos ejes: un `overflow-x: visible` junto a un `overflow-y: hidden`
+      no es visible, es `auto`. La norma no deja que un eje desborde mientras
+      el otro recorta, y Tailwind pone `overflow-hidden` en los dos. Con eso,
+      la tira volvía a recortar y la fila de fuera medía lo que cabía en vez
+      de lo que había, así que no tenía nada que deslizar.
+    */
+    .scf-tool-strip.scf-tool-strip {
+      overflow: visible;
+    }
+
+    /*
       The same mistake as the splitter, in the media panel: the buttons over a
       clip's corner - add at the playhead, remove - are drawn transparent and
       only appear on hover, which a finger never does. Here it costs more than

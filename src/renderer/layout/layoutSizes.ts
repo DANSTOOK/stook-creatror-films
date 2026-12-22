@@ -210,6 +210,30 @@ export const PHONE_TIMELINE_MIN_PX = 120;
  */
 export const PHONE_VIEWER_WIDTH_SHARE = 0.56;
 
+/**
+ * And how much of it the picture actually asks for.
+ *
+ * A share alone spends the same width on every project, and most of what it
+ * spends on a vertical one is black. Measured on the phone sideways: 780 px
+ * of window, 437 of them to the viewer, and a 9:16 picture 186 px wide in the
+ * middle of it - 250 px of letterbox, while the panel beside it had 322 and
+ * the Inspector's six tabs did not fit in that.
+ *
+ * So the width is asked of the picture: as tall as the column allows, how
+ * wide does this project come out? A 16:9 project wants more than the share
+ * and is held to it; a 9:16 project wants a third of it and is given the
+ * floor, which is what the transport row underneath needs to stay whole
+ * (timecode, four buttons and the full-screen button: about 320 px).
+ *
+ * Nothing upright changes: the picture is above the panel there, and width
+ * was never the scarce side.
+ */
+export const PHONE_VIEWER_MIN_WIDTH_PX = 320;
+/** The viewer's own header and transport row, above and below the picture. */
+export const PHONE_VIEWER_CHROME_PX = 92;
+/** Breathing room either side of the picture, so it is not wall to wall. */
+export const PHONE_VIEWER_PADDING_PX = 16;
+
 export function phoneSideBySide(windowWidth: number, windowHeight: number): boolean {
   return (
     windowSizeClass(windowWidth, windowHeight) === 'compact' &&
@@ -217,9 +241,21 @@ export function phoneSideBySide(windowWidth: number, windowHeight: number): bool
   );
 }
 
-/** The picture's width when it sits beside the panel. */
-export function phoneViewerWidth(spaceWidth: number): number {
-  return Math.round(spaceWidth * PHONE_VIEWER_WIDTH_SHARE);
+/**
+ * The picture's width when it sits beside the panel.
+ *
+ * With no project to go on it is the old share, which is also what the share
+ * means now: a ceiling. `pictureAspect` is width over height.
+ */
+export function phoneViewerWidth(spaceWidth: number, spaceHeight = 0, pictureAspect = 0): number {
+  const ceiling = Math.round(spaceWidth * PHONE_VIEWER_WIDTH_SHARE);
+  if (!(spaceHeight > 0) || !(pictureAspect > 0)) return ceiling;
+  const pictureHeight = Math.max(0, spaceHeight - PHONE_VIEWER_CHROME_PX);
+  const wanted = Math.round(pictureHeight * pictureAspect) + PHONE_VIEWER_PADDING_PX;
+  // The floor never climbs over the ceiling: on a very narrow window the
+  // share still wins, because there is nothing to give away.
+  const floor = Math.min(ceiling, PHONE_VIEWER_MIN_WIDTH_PX);
+  return Math.min(ceiling, Math.max(floor, wanted));
 }
 
 /** The picture's height on a phone, for a workspace this tall. */

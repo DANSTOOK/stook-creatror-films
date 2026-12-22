@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOUCH_GAP_PX, TOUCH_RADIUS_PX, TOUCH_TARGET_PX, edgeGrabPx, pointGrabPx } from '@renderer/layout/pointerTargets';
-import { EXPANDED_WINDOW_PX, MEDIUM_WINDOW_PX, PHONE_TIMELINE_MIN_PX, PHONE_VIEWER_FLOOR_PX, PHONE_VIEWER_MIN_PX, PHONE_VIEWER_WIDTH_SHARE, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneSideBySide, phoneViewerHeight, phoneViewerWidth, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
+import { EXPANDED_WINDOW_PX, MEDIUM_WINDOW_PX, PHONE_TIMELINE_MIN_PX, PHONE_VIEWER_FLOOR_PX, PHONE_VIEWER_MIN_PX, PHONE_VIEWER_MIN_WIDTH_PX, PHONE_VIEWER_WIDTH_SHARE, TRACK_HEADER_COMPACT_PX, TRACK_HEADER_PX, panelPlan, phoneSideBySide, phoneViewerHeight, phoneViewerWidth, trackButtonsInHeader, trackHeaderWidth, windowSizeClass } from '@renderer/layout/layoutSizes';
 
 describe('how big a thing has to be to be hit with a finger', () => {
   it('is the 48dp floor Google asks for, with its 8dp of space', () => {
@@ -155,6 +155,49 @@ describe('which way the phone layout turns', () => {
     const stacked = phoneViewerHeight(360 - 44 - 48);
     expect(stacked).toBeLessThan(140);
     expect(phoneViewerWidth(760)).toBeGreaterThan(stacked * 3);
+  });
+
+  /*
+    Y lo que el 56 % no sabía: qué forma tiene el vídeo.
+
+    Medido en el teléfono de lado, con un proyecto 9:16: el visor se quedaba
+    437 px de los 780, y la imagen dentro medía 186. Los otros 250 eran negro,
+    mientras el panel de al lado tenía 322 y las seis pestañas del Inspector
+    no cabían. El reparto no puede ser el mismo para un vídeo vertical que
+    para uno apaisado.
+  */
+  it('un vídeo vertical no se queda con un ancho que no usa', () => {
+    const reparto = phoneViewerWidth(760);
+    const vertical = phoneViewerWidth(760, 310, 9 / 16);
+    const apaisado = phoneViewerWidth(760, 310, 16 / 9);
+    expect(vertical).toBeLessThan(apaisado);
+    // Lo que gana el panel frente al reparto de siempre: más de 100 px, que
+    // es lo que separaba a las seis pestañas de caber de no caber.
+    expect(reparto - vertical).toBeGreaterThan(100);
+  });
+
+  it('pero nunca por debajo de lo que la fila de transporte necesita', () => {
+    // Un proyecto cuadrado, o más estrecho todavía, pide muy poco ancho; el
+    // suelo es el reloj, los cuatro botones y el de pantalla completa.
+    expect(phoneViewerWidth(760, 310, 0.1)).toBe(PHONE_VIEWER_MIN_WIDTH_PX);
+    expect(phoneViewerWidth(760, 310, 1)).toBeGreaterThanOrEqual(PHONE_VIEWER_MIN_WIDTH_PX);
+  });
+
+  it('ni por encima del reparto de siempre', () => {
+    // Un vídeo muy ancho pediría más de la mitad de la pantalla; no la tiene.
+    expect(phoneViewerWidth(760, 310, 4)).toBe(phoneViewerWidth(760));
+  });
+
+  it('y en una ventana tan estrecha que el suelo no cabe, manda el reparto', () => {
+    // 400 px de ancho: el 56 % son 224, menos que el suelo de 320. Darle el
+    // suelo dejaría al panel 80 px, que no es un panel.
+    const estrecha = phoneViewerWidth(400, 310, 0.5);
+    expect(estrecha).toBe(Math.round(400 * PHONE_VIEWER_WIDTH_SHARE));
+  });
+
+  it('sin proyecto todavía, contesta lo que contestaba antes', () => {
+    expect(phoneViewerWidth(760, 310, 0)).toBe(426);
+    expect(phoneViewerWidth(760, 0, 16 / 9)).toBe(426);
   });
 });
 
