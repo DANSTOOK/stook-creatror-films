@@ -317,7 +317,9 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
     };
   }, [settings]);
 
-  const activeGpu = gpu?.devices.find((device) => device.active) ?? null;
+  // Con interrogante en cada paso: un informe al que le falte una lista no
+  // debe tumbar el diálogo, y con él la aplicación.
+  const activeGpu = gpu?.devices?.find((device) => device.active) ?? null;
   const plan = resolveEncoderPlan({
     settings,
     webCodecs,
@@ -1796,7 +1798,7 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                             onChange={(event) => void chooseGpu(event.target.value as GpuPreference)}
                           >
                             {(['auto', 'high-performance', 'low-power'] as const).map((preference) => {
-                              const device = gpu.devices.find(
+                              const device = (gpu.devices ?? []).find(
                                 (candidate) =>
                                   candidate.kind ===
                                   (preference === 'high-performance' ? 'dedicated' : 'integrated'),
@@ -1838,7 +1840,7 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                             }
                           >
                             <option value="auto">{t('export.encoderAuto')}</option>
-                            {gpu.encoders.map((option) => (
+                            {(gpu.encoders ?? []).map((option) => (
                               <option key={option.encoder} value={option.encoder}>
                                 {describeEncoder(option)}
                               </option>
@@ -1848,7 +1850,7 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                         </label>
 
                         {plan.note && <p className="text-2xs text-amber-300">{plan.note}</p>}
-                        {gpu.encoders.length === 0 && (
+                        {(gpu.encoders ?? []).length === 0 && (
                           <p className="text-2xs text-slate-400">
                             {t('export.noHardware')}
                           </p>

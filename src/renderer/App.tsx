@@ -66,7 +66,7 @@ import {
   type PanelLayout,
 } from './layout/layoutSizes';
 import { useViewportSize } from './layout/useViewportSize';
-import { hasNativeBridge } from './media/importMedia';
+import { canExport, hasNativeBridge } from './media/importMedia';
 import { useProjectActions } from './project/useProjectActions';
 import { useAutosave } from './project/useAutosave';
 import { getActiveFrameRenderer } from './engine/FrameRenderer';
@@ -389,7 +389,7 @@ export default function App(): JSX.Element {
       // that their buttons have left the toolbar for the menu.
       else if (key === 'n' && !event.shiftKey && !modal) run = () => void actions.newBlank();
       else if (key === 'i' && editing) run = () => runMenuCommand.current('import');
-      else if (key === 'e' && editing && hasNativeBridge()) run = () => setExportOpen(true);
+      else if (key === 'e' && editing && canExport()) run = () => setExportOpen(true);
       // Final Cut's browser, timeline and inspector keys.
       // Find a function by name, on the key VS Code, Resolve and Artcraft
       // all use for it. Allowed while it is itself the open dialog, so the
@@ -512,6 +512,7 @@ export default function App(): JSX.Element {
   // Saving, opening and exporting all go through the native bridge, so those
   // controls are disabled rather than throwing when running in a browser.
   const nativeAvailable = hasNativeBridge();
+  const exportAvailable = canExport();
 
   const canUndo = useHistoryStore((state) => state.canUndo);
   const canRedo = useHistoryStore((state) => state.canRedo);
@@ -568,7 +569,7 @@ export default function App(): JSX.Element {
         window.setTimeout(() => window.dispatchEvent(new Event(MENU_IMPORT_EVENT)), 0);
         return;
       case 'export':
-        if (nativeAvailable) setExportOpen(true);
+        if (exportAvailable) setExportOpen(true);
         return;
       case 'projectSettings':
         setSettingsOpen(true);
@@ -774,6 +775,8 @@ export default function App(): JSX.Element {
         onCommandPalette={() => setPaletteOpen((open) => !open)}
         onPreferences={() => setPreferencesOpen(true)}
         nativeAvailable={nativeAvailable}
+        exportAvailable={exportAvailable}
+        phone={onePanel}
       />
 
       <div className="relative min-h-0 flex-1">

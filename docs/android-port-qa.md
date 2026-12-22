@@ -1203,3 +1203,58 @@ sistema (SAF) con los complementos de diálogo y de ficheros de Tauri, llamados
 por el puente que Tauri inyecta siempre. Eso no se puede comprobar en el
 navegador: hace falta el aparato. Pase lo que pase, el MP4 queda escrito en el
 almacenamiento de la página, así que el trabajo no se pierde.
+
+## Cuatro cerrojos en fila entre Export y un fichero (21 dic 2026)
+
+El aviso fue de dos palabras —«no funciona exportar»— y detrás había cuatro
+fallos distintos, cada uno capaz de parar el camino por sí solo. Ninguno se
+veía desde el anterior, así que hubo que quitarlos en orden.
+
+**1. El botón estaba apagado.** `disabled={!nativeAvailable}` en la barra de
+título, el mismo error que tenía Crear proyecto en la pantalla de inicio y que
+se había arreglado allí sin mirar aquí. Exportar no necesita proceso
+principal: el WebView comprime con WebCodecs y `src/android/exportar.ts` pone
+las cajas del MP4. Ahora la pregunta la hace `canExport()`, que el puente
+contesta con `exportInPage`.
+
+**2. El botón no cabía.** La fila pedía 473 px en una ventana de 384. Dos
+causas sumadas. Una, `paddingRight` reservaba sitio para los botones de
+ventana de Windows a través de `env(titlebar-area-*)`, que en Android no está
+definido: el valor de respaldo daba **146 px** de relleno, el 38% de la barra.
+Dos, el menú del logo y el de los tres puntos llaman a `appMenuInvoke`, que en
+Android rechaza: 88 px de botones que no hacían nada. Quitando los tres, la
+fila pide 377 y cabe; en horizontal el mismo relleno pasa a ser el de la barra
+de navegación. En vertical no había forma de exportar porque el botón estaba
+más allá del borde derecho.
+
+**3. Abrir el diálogo tumbaba la aplicación.** Pantalla negra, y en la consola
+`TypeError: Cannot read properties of undefined (reading 'find')`. El
+`gpuReport` del puente devolvía `{ vendor, renderer, preference, blocked }`
+cuando `GpuReport` es `{ devices, preference, appliedPreference, encoders }`;
+el diálogo hace `gpu?.devices.find(...)` al pintarse y React se lleva por
+delante el árbol entero. Arreglado en el puente, y además el diálogo ahora
+pregunta con interrogante en cada paso, para que un informe incompleto
+degrade en vez de matar la aplicación.
+
+**4. «Elige antes la carpeta donde guardar», con la carpeta a la vista.**
+Faltaba `resolveExportTarget`, que es quien convierte carpeta + nombre +
+formato en la ruta final. Sin él `outputPath` se quedaba vacío y la primera
+comprobación de `startExport` es `if (!folder || !settings.outputPath)`.
+
+**Lo que la medición escondía.** La pantalla de inicio tampoco se movía con el
+dedo: `.scf-home { overflow-y: auto }` empataba con el `overflow-hidden`
+escrito en el elemento y, saliendo antes en el fichero, perdía. Mis
+comprobaciones decían que sí se desplazaba porque `scrollHeight > clientHeight`
+sigue siendo cierto con `overflow: hidden`, y porque asignar `scrollTop` desde
+una prueba sigue funcionando. Desde fuera parecía que se movía; con el dedo no
+se movía nada. **Para desplazamiento hay que comprobar `overflow` computado,
+no la diferencia de alturas.** Y aparte, `.scf-home` es un flex en fila, así
+que su columna se estiraba al alto de la línea (675 px con 2900 de contenido)
+y todo lo que sobraba quedaba fuera de su caja: por eso el relleno de la barra
+de navegación no protegía la fila del idioma. En el teléfono la pantalla pasa
+a bloque.
+
+**Comprobado de punta a punta en vertical, 384×767**, desde el botón Export:
+1:00 de vídeo a 1920×1080, 1800 fotogramas, en 5,1 s de reloj —**11,7× el
+tiempo real**—, y el MP4 resultante carga, dura 60,000 s exactos, mide
+1920×1080 y busca al segundo 30.

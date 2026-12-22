@@ -58,6 +58,13 @@ export interface TitleBarProps {
   /** Open the application's Preferences dialog - the gear in the bar. */
   onPreferences(): void;
   nativeAvailable: boolean;
+  /** Whether this build can render a file; see canExport. */
+  exportAvailable: boolean;
+  /**
+   * Whether the window is showing the phone layout, with its own tabs along
+   * the bottom. The bar drops what those tabs already do.
+   */
+  phone?: boolean;
 }
 
 /** The main process's menu as the page's menu items, each clicking the real item by id. */
@@ -89,6 +96,8 @@ export function TitleBar({
   onCommandPalette,
   onPreferences,
   nativeAvailable,
+  exportAvailable,
+  phone = false,
 }: TitleBarProps): JSX.Element {
   const t = useT();
   const { menu, open, close } = useContextMenu();
@@ -212,10 +221,33 @@ export function TitleBar({
         // bar is the same 44px it has always been.
         height: 'calc(2.75rem + var(--safe-top))',
         paddingTop: 'var(--safe-top)',
-        // The caption buttons' room: whatever the overlay leaves to the page.
-        paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px)',
+        /*
+          The caption buttons' room: whatever the overlay leaves to the page.
+
+          Only where there are caption buttons. Android has none, and there
+          `env(titlebar-area-*)` is not defined, so the fallback was taking
+          over: 100vw - 0 - (100vw - 138px) + 8px = 146 px of padding held
+          open on the right for minimise, maximise and close - on a 384 px
+          bar, 38% of it. That is what pushed Export off the end; measured,
+          the row wanted 473 px in a window 384 wide. In landscape the same
+          padding is what the navigation bar needs, so there it is the
+          safe-area inset instead.
+        */
+        paddingRight: nativeAvailable
+          ? 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px)'
+          : 'max(8px, var(--safe-right))',
       }}
     >
+      {/*
+        Los dos menús desaparecen donde no hay ninguno que abrir.
+
+        El del logo ya salía apagado con `disabled={!nativeAvailable}` y el de
+        los tres puntos llamaba a `appMenuInvoke`, que en Android rechaza: dos
+        botones que no hacían nada, 88 px de una barra de 384. Y lo que
+        empujaban fuera del borde derecho era Export. Medido: la fila pedía
+        473 px; sin ellos pide 377 y cabe.
+      */}
+      {nativeAvailable && (
       <button
         ref={menuButton}
         type="button"
@@ -234,6 +266,7 @@ export function TitleBar({
         <img src={logoUrl} alt="" className="h-5 w-5 rounded-[5px]" draggable={false} />
         <ChevronDown size={12} className="text-slate-400 transition-colors group-hover:text-slate-200" />
       </button>
+      )}
 
       {editor ? (
         <>
@@ -287,27 +320,46 @@ export function TitleBar({
               for the ones that are here. */}
           <DetachedPanelsTray />
 
-          <div className="app-no-drag mr-1">
-            <WorkspacePicker />
-          </div>
+          {/*
+            On a phone neither of these has anything to do.
 
-          <div role="group" aria-label={t('titlebar.panels')} className="toolbar-group app-no-drag">
-            {panelToggle('media', PanelLeft, 'Ctrl+1')}
-            {panelToggle('timeline', PanelBottom, 'Ctrl+2')}
-            {panelToggle('inspector', PanelRight, 'Ctrl+4')}
-          </div>
+            The three panel buttons say which of the Library, the timeline and
+            the Inspector are on screen - but in the phone layout that is what
+            the tabs along the bottom are for, and only one is ever on screen
+            anyway. The workspace chip switches between desktop arrangements
+            that the phone layout does not use. Together they took about 200 px
+            of a 384 px bar, and what they pushed off the right-hand end was
+            Export: upright, there was no way to render a file at all, because
+            the button was past the edge.
+          */}
+          {!phone && (
+            <>
+              <div className="app-no-drag mr-1">
+                <WorkspacePicker />
+              </div>
 
-          <span aria-hidden className="mx-1 h-4 w-px bg-panel-700" />
+              <div role="group" aria-label={t('titlebar.panels')} className="toolbar-group app-no-drag">
+                {panelToggle('media', PanelLeft, 'Ctrl+1')}
+                {panelToggle('timeline', PanelBottom, 'Ctrl+2')}
+                {panelToggle('inspector', PanelRight, 'Ctrl+4')}
+              </div>
+
+              <span aria-hidden className="mx-1 h-4 w-px bg-panel-700" />
+            </>
+          )}
 
           <div className="app-no-drag">
             <NotificationsButton />
           </div>
 
+          {nativeAvailable && (
           <button
             ref={moreButton}
             type="button"
             data-testid="titlebar-more"
             aria-haspopup="menu"
+            /* Sin menú nativo no abre nada: que se vea apagado y no mienta. */
+            disabled={!nativeAvailable}
             aria-expanded={menu !== null && menu.label === t('titlebar.more')}
             className="tool-button app-no-drag w-7 px-0"
             onClick={openMore}
@@ -315,16 +367,17 @@ export function TitleBar({
           >
             <MoreHorizontal size={16} />
           </button>
+          )}
 
           <button
             type="button"
             data-testid="titlebar-export"
             className="button-primary app-no-drag ml-1.5 h-[30px] px-5"
-            disabled={!nativeAvailable}
+            disabled={!exportAvailable}
             onClick={onExport}
             {...tip(t('toolbar.export'), {
               shortcut: 'Ctrl+E',
-              hint: nativeAvailable ? t('toolbar.exportHint') : t('toolbar.exportDesktopOnly'),
+              hint: exportAvailable ? t('toolbar.exportHint') : t('toolbar.exportDesktopOnly'),
               named: false,
             })}
           >

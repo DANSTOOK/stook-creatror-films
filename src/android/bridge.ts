@@ -105,11 +105,18 @@ function nucleo(): Record<string, unknown> {
     logOpen: async () => {},
 
     // La GPU: en Android no hay preferencia que elegir, se contesta lo que hay.
+    // La forma de GpuReport, entera: { devices, preference, appliedPreference,
+    // encoders }. Lo que había aquí era otra cosa -vendor, renderer, blocked- y
+    // el diálogo de exportación hace `gpu?.devices.find(...)` en cuanto se
+    // abre. Con `devices` sin definir eso es un TypeError durante el pintado,
+    // y React se lleva por delante la aplicación entera: pantalla negra al
+    // tocar Export. El teléfono no elige tarjeta ni codificador del sistema,
+    // así que las dos listas van vacías a propósito.
     gpuReport: async () => ({
-      vendor: 'Android',
-      renderer: '(WebView)',
+      devices: [] as unknown[],
       preference: 'default' as const,
-      blocked: false,
+      appliedPreference: 'default' as const,
+      encoders: [] as unknown[],
     }),
     setGpuPreference: async () => {},
 
@@ -198,6 +205,7 @@ export function installAndroidBridge(): void {
         // Pero sí hay dónde guardar un proyecto, y eso es una pregunta
         // aparte: ver canStoreProjects en el pintor.
         if (propiedad === 'projectsInPage') return true;
+        if (propiedad === 'exportInPage') return true;
 
         const deNucleo = real[propiedad];
         if (typeof deNucleo === 'function') {

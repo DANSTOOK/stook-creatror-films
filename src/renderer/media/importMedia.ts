@@ -106,6 +106,20 @@ export const hasNativeBridge = (): boolean =>
  * and the two stop being confused for each other. On a desktop both are true
  * and nothing changes.
  */
+/**
+ * And whether this build can render a file at all.
+ *
+ * The same confusion as the start screen's, found the same way: the Export
+ * button in the title bar was `disabled={!nativeAvailable}`, so on the phone
+ * it was dead, and the Ctrl+E that opens the same dialog was gated on the
+ * same thing. But exporting here does not need a main process either - the
+ * WebView compresses with WebCodecs and src/android/exportar.ts puts the MP4
+ * around it. On a desktop both answers are true and nothing changes.
+ */
+export const canExport = (): boolean =>
+  hasNativeBridge() ||
+  (typeof window !== 'undefined' && (window.filmora as { exportInPage?: boolean } | undefined)?.exportInPage === true);
+
 export const canStoreProjects = (): boolean =>
   hasNativeBridge() ||
   (typeof window !== 'undefined' && (window.filmora as { projectsInPage?: boolean } | undefined)?.projectsInPage === true);

@@ -221,6 +221,46 @@ export function exportarEnLaPagina(): Record<string, unknown> {
   return {
     defaultExportFolder: async (): Promise<string> => CARPETA_SALIDA,
     chooseExportFolder: async (): Promise<string | null> => null,
+
+    /*
+      Dónde va a parar el fichero, y con qué nombre.
+
+      Sin esto el diálogo de exportación no arranca. `outputPath` se queda
+      vacío y su primera comprobación es `if (!folder || !settings.outputPath)`,
+      así que respondía «elige antes la carpeta donde guardar» con la carpeta
+      ya elegida y a la vista. Era el último cerrojo del camino: el botón ya
+      se veía, el diálogo ya abría, y aquí se paraba.
+
+      Mismas reglas que en el escritorio: el nombre se limpia para que no
+      pueda salirse de la carpeta, y la extensión la decide el formato, no lo
+      que se haya tecleado. `inUse` no aplica - aquí nadie lo tiene abierto.
+    */
+    resolveExportTarget: async (
+      destino: string,
+      nombre: string,
+      formato: string,
+    ): Promise<{ path: string; exists: boolean; inUse: boolean }> => {
+      const limpio =
+        nombre
+          .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+          .replace(/\.(mp4|mov|webm|png)$/i, '')
+          .replace(/[. ]+$/, '')
+          .trim()
+          .slice(0, 180) || 'export';
+      const extension = formato === 'prores4444' ? 'mov' : formato === 'webm-vp9' ? 'webm' : 'mp4';
+      const fichero = formato === 'png-sequence' ? limpio : `${limpio}.${extension}`;
+      let existe = false;
+      try {
+        const donde = await carpeta();
+        if (donde) {
+          await donde.getFileHandle(fichero);
+          existe = true;
+        }
+      } catch {
+        existe = false;
+      }
+      return { path: `${destino}/${fichero}`, exists: existe, inUse: false };
+    },
     // No hay codificadores de ffmpeg que elegir: el del aparato lo pone
     // WebCodecs, y una lista vacía es lo que hace que el plan lo prefiera.
     detectEncoders: async (): Promise<string[]> => [],

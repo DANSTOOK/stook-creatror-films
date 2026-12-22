@@ -1843,20 +1843,63 @@ section[data-section] > [id^='inspector-section-'],
   side under it.
 */
 @media (max-width: 899px), (max-height: 520px) {
-  .scf-home {
+  /*
+    La clase repetida, por tercera vez y por la misma razón.
+
+    Las reglas de este fichero salen ANTES que las utilidades de Tailwind, así
+    que `.scf-home { overflow-y: auto }` empataba con el `overflow-hidden` que
+    la pantalla lleva escrito, y al empatar mandaba la utilidad. La pantalla
+    nunca llegó a desplazarse con el dedo. Lo que lo escondió es que
+    `scrollHeight > clientHeight` sigue siendo cierto con `overflow: hidden`,
+    y que `element.scrollTop = ...` sigue funcionando desde una prueba: medido
+    desde fuera parecía que se movía, y con el dedo no se movía nada. De ahí
+    «aparece hasta abajo y no se puede mover».
+
+    Vale para todo el bloque: cada declaración que choca con una utilidad
+    -el alto, el reparto, los rellenos, los anchos- nombra su clase dos veces.
+  */
+  .scf-home.scf-home {
+    /*
+      Y en bloque, no en fila.
+
+      `.scf-home` es un flex en fila: su columna era un elemento flexible y se
+      estiraba al alto de la línea - 675 px - mientras su contenido medía
+      2900. Todo lo que sobraba desbordaba POR FUERA de su caja, así que el
+      relleno de abajo que se le acababa de poner no protegía nada: la fila
+      del idioma seguía aterrizando en 723-767, encima de la barra de
+      navegación. En bloque la columna crece con lo que lleva dentro, y su
+      relleno vuelve a ser el final de verdad.
+    */
+    display: block;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 
-  .scf-home-columns {
+  /*
+    El relleno de la barra de navegación va aquí, en el contenido, y no en el
+    que desplaza.
+
+    `.scf-home` lleva `padding-bottom: var(--safe-bottom)` desde que se
+    descubrió que la fila del idioma quedaba bajo los botones de Android. Pero
+    desde que esta pantalla se desplaza, ese relleno dejó de servir: el de
+    abajo de un contenedor que desplaza no cuenta como sitio al final del
+    recorrido. Medido en 384x767 con la barra simulada en 48 px: con el
+    recorrido al final, la fila del idioma ocupaba de 724 a 767, y la barra
+    empieza en 719. Tapada entera.
+
+    En el contenido sí cuenta, porque es su propia caja. Y se le suman 24 px
+    para que no quede pegada al borde.
+  */
+  .scf-home-columns.scf-home-columns {
     height: auto;
     min-height: 100%;
     flex-direction: column;
     gap: 1rem;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 1rem calc(1.5rem + var(--safe-bottom));
   }
 
-  .scf-home-start,
-  .scf-home-carry {
+  .scf-home-start.scf-home-start,
+  .scf-home-carry.scf-home-carry {
     width: 100%;
     flex: none;
   }
@@ -1879,7 +1922,7 @@ section[data-section] > [id^='inspector-section-'],
     phone the page already scrolls, so a scroller inside it is a 256 px hole
     when the list is empty and a trap for a finger when it is not.
   */
-  .scf-home-recent {
+  .scf-home-recent.scf-home-recent {
     flex: none;
     overflow-y: visible;
   }
@@ -1893,7 +1936,7 @@ section[data-section] > [id^='inspector-section-'],
     margin-top: 0;
   }
 
-  .scf-home-actions {
+  .scf-home-actions.scf-home-actions {
     flex-wrap: wrap;
     margin-bottom: 1rem;
   }
@@ -1901,6 +1944,7 @@ section[data-section] > [id^='inspector-section-'],
   .scf-home-actions > button:first-child {
     flex-basis: 100%;
     height: 92px;
+    min-width: 0;
   }
 
   .scf-home-actions > button:not(:first-child) {
