@@ -1,4 +1,5 @@
-import { parseMoov, readLayout, restartIndexBefore, type ByteReader, type Mp4Sample, type Mp4VideoTrack } from './mp4';
+import { parseMoov, readLayout, restartIndexBefore, type Mp4Sample, type Mp4VideoTrack } from './mp4';
+import { fileSize, rangeReader, readableByRange } from './rangeFetch';
 
 /**
  * Frame-exact, in-order video decoding for export.
@@ -35,28 +36,13 @@ const microseconds =(seconds: number): number => Math.round(seconds * 1e6);
 /** Parsed tracks are shared by every reader of the same file. */
 const trackCache = new Map<string, Promise<{ track: Mp4VideoTrack; size: number } | null>>();
 
-function rangeReader(url: string): ByteReader {
-  return async (offset, length) => {
-    const response = await fetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
-    // A server that ignores Range would send the whole file for every read.
-    if (response.status !== 206) throw new Error(`no range support (${response.status})`);
-    return new Uint8Array(await response.arrayBuffer());
-  };
-}
-
-async function fileSize(url: string): Promise<number> {
-  const response = await fetch(url, { headers: { Range: 'bytes=0-0' } });
-  await response.arrayBuffer();
-  const total = /\/(\d+)$/.exec(response.headers.get('Content-Range') ?? '');
-  if (response.status !== 206 || !total) throw new Error('no range support');
-  return Number(total[1]);
-}
-
 function loadTrack(url: string): Promise<{ track: Mp4VideoTrack; size: number } | null> {
   let pending = trackCache.get(url);
   if (!pending) {
     pending = (async () => {
-      if (!url.startsWith('media:')) return null;
+      // `media://` on the desktop, a blob on Android: both read by range,
+      // and the tables below do not care which (see rangeFetch).
+      if (!readableByRange(url)) return null;
       const size = await fileSize(url);
       // Fragments too: a fragmented file's moov alone lists no samples.
       const layout = await readLayout(rangeReader(url), size);

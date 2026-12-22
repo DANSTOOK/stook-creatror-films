@@ -1510,3 +1510,68 @@ Medidos en el aparato: el par rejilla/lista de la cabecera de la biblioteca,
 **24×20 px**, y el deslizador del tamaño de miniatura, **64×16**. Suelo para
 los dos; el deslizador conserva su ancho dibujado y crece sólo el sitio que
 contesta.
+
+## Por qué no exportaba: un esquema de URL, no los códecs (22 dic 2026)
+
+Con el `editor-v10` en el teléfono, los cinco arreglos del día anterior
+quedaron comprobados en el aparato (el giro llegó a 107,3° arrastrando con el
+dedo; el menú a 44 px por fila; Atrás cerró menú y diálogo sin tocar la
+aplicación; el nombre de pista pasó de ~35 a 83 px; «Añadir medios» desde la
+línea de tiempo abrió el selector de Android y el vídeo entró). Entonces se
+pulsó **Exportar**, y falló:
+
+> no hay forma de comprobar qué fotograma de «20261221_202113.mp4» muestra el
+> reproductor, así que la exportación se detuvo antes que arriesgar un
+> fotograma equivocado. Convierte el clip a MP4 y vuelve a exportar.
+
+El fichero ya era un MP4. El mensaje no mentía, pero señalaba al sitio
+equivocado.
+
+**Lo que no era.** Se midieron las capacidades del WebView del aparato:
+`requestVideoFrameCallback` presente, `VideoDecoder` y `VideoEncoder`
+presentes, y `VideoDecoder.isConfigSupported` dijo que sí tanto a
+`avc1.42E01E` como a `hvc1.1.6.L93.B0` a 1920×1080. Ni los códecs, ni
+WebCodecs, ni el fichero.
+
+**Lo que era.** `SequentialVideoReader.ts`, una línea:
+
+```ts
+if (!url.startsWith('media:')) return null;
+```
+
+`media://` es el protocolo que sirve el proceso principal de Electron, y es el
+que contesta a peticiones Range. En Android no hay proceso principal: un
+fichero elegido allí es una URL `blob:`. Así que la puerta se cerraba para
+**todos** los clips, siempre:
+
+1. sin lector secuencial → ningún clip se decodifica por tablas, y cada uno
+   cae al camino de «buscar y comprobar»;
+2. ese camino pide los tiempos de los fotogramas a `presentationTimes`, que
+   usa el mismo lector → null;
+3. su único recurso es `filmora.videoFrameTimes`, que es **ffmpeg en el
+   proceso principal** → tampoco existe en Android;
+4. sin forma de comprobar el fotograma, una exportación estricta se niega
+   antes que escribir uno que no puede avalar.
+
+Tres capas de prudencia bien escritas, encadenadas a partir de una condición
+sobre el esquema de la URL en vez de sobre los bytes.
+
+**El arreglo.** `rangeFetch.ts` sabe ahora leer las dos cosas: un `media://`
+por Range como siempre, y un `blob:` resolviéndolo una vez a su `Blob` y
+cortándolo con `slice`, que lee de la misma manera del mismo disco -un blob
+grande es almacenamiento de Chrome, en disco pasados unos megas- sin copiar el
+fichero a memoria. `readableByRange()` sustituye a las dos comparaciones de
+esquema que quedaban, en el lector de vídeo y en el de audio.
+
+`tests/BlobRange.test.ts` construye un MP4 con ffmpeg y comprueba que los
+tiempos de sus 60 fotogramas salen **idénticos** leídos por `blob:` y por
+`media:`, que el blob se resuelve una sola vez por muchas lecturas, y que un
+esquema que no se puede leer a trozos sigue diciendo que no.
+
+**Lo que esto todavía no demuestra.** Que la exportación termine en el
+teléfono. Quita el muro que la paraba en el primer fotograma, y el camino de
+entrega está cableado entero -`plugin:dialog|save` y `plugin:fs|write_file`,
+con `dialog:allow-save` y `fs:allow-write-file` en las capacidades y ambos
+complementos registrados en `lib.rs`-, pero nada de eso se ha visto correr: el
+teléfono se descolgó del USB dos veces, las dos justo después de trabajo
+pesado de vídeo.

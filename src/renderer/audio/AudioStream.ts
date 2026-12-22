@@ -1,5 +1,5 @@
 import { parseMoovAudio, readLayout, type Mp4AudioTrack, type Mp4Sample } from '@renderer/engine/mp4';
-import { fileSize, rangeReader } from '@renderer/engine/rangeFetch';
+import { fileSize, rangeReader, readableByRange } from '@renderer/engine/rangeFetch';
 
 /**
  * Audio decoded as it is needed, instead of all of it at once.
@@ -241,7 +241,8 @@ export class AudioStream {
 
   /** A stream for `url`, or null when the file has to be decoded whole. */
   static async open(url: string): Promise<AudioStream | null> {
-    if (typeof AudioDecoder === 'undefined' || !url.startsWith('media:')) return null;
+    // Blobs too, which is every file on Android: see rangeFetch.
+    if (typeof AudioDecoder === 'undefined' || !readableByRange(url)) return null;
 
     try {
       const size = await fileSize(url);
