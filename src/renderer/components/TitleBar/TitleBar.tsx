@@ -182,16 +182,30 @@ export function TitleBar({
     }
     const box = moreButton.current?.getBoundingClientRect();
     const invoke = (id: string) => () => (nativeAvailable ? window.filmora.appMenuInvoke(id) : undefined);
+    /*
+      Cuatro de estas seis entradas no tocan el proceso principal.
+
+      Se quitó el botón entero en Android por creerlo muerto, y con él se
+      fueron Buscar, el Mezclador y -sobre todo- Ajustes, que es donde se
+      cambia el idioma una vez dentro del editor. Sólo Atajos y Visita guiada
+      llaman a `appMenuInvoke`, así que son las únicas que sobran donde no hay
+      proceso principal.
+    */
+    const entradas = [
+      { label: t('titlebar.search'), icon: Search, shortcut: acceleratorLabel('CmdOrCtrl+Shift+P'), onSelect: onCommandPalette },
+      { label: t('toolbar.mixer'), icon: Headphones, checked: mixerOpen, onSelect: onMixer },
+      { separator: true },
+      { label: t('titlebar.settings'), icon: Settings, onSelect: onPreferences },
+      ...(nativeAvailable
+        ? [
+            { label: t('menu.shortcuts'), icon: Keyboard, shortcut: 'Ctrl+/', onSelect: invoke('shortcuts') },
+            { label: t('menu.tour'), icon: Compass, onSelect: invoke('tour') },
+          ]
+        : []),
+    ];
     open(
       { preventDefault: () => undefined, clientX: (box?.right ?? 0) - 220, clientY: (box?.bottom ?? 36) + 4 },
-      [
-        { label: t('titlebar.search'), icon: Search, shortcut: acceleratorLabel('CmdOrCtrl+Shift+P'), onSelect: onCommandPalette },
-        { label: t('toolbar.mixer'), icon: Headphones, checked: mixerOpen, onSelect: onMixer },
-        { separator: true },
-        { label: t('titlebar.settings'), icon: Settings, onSelect: onPreferences },
-        { label: t('menu.shortcuts'), icon: Keyboard, shortcut: 'Ctrl+/', onSelect: invoke('shortcuts') },
-        { label: t('menu.tour'), icon: Compass, onSelect: invoke('tour') },
-      ],
+      entradas,
       { label: t('titlebar.more') },
     );
   };
@@ -213,7 +227,7 @@ export function TitleBar({
     <header
       data-testid="title-bar"
       data-active={active}
-      className="app-drag relative flex shrink-0 items-center gap-1 bg-panel-950 pl-2"
+      className={`app-drag relative flex shrink-0 items-center bg-panel-950 pl-2 ${phone ? 'gap-0.5' : 'gap-1'}`}
       style={{
         // h-11 as it always was, plus whatever the status bar takes on top of
         // it: on Android the page runs under that bar, and the menu button
@@ -239,13 +253,18 @@ export function TitleBar({
       }}
     >
       {/*
-        Los dos menús desaparecen donde no hay ninguno que abrir.
+        El menú del logo desaparece donde no hay ninguno que abrir.
 
-        El del logo ya salía apagado con `disabled={!nativeAvailable}` y el de
-        los tres puntos llamaba a `appMenuInvoke`, que en Android rechaza: dos
-        botones que no hacían nada, 88 px de una barra de 384. Y lo que
-        empujaban fuera del borde derecho era Export. Medido: la fila pedía
-        473 px; sin ellos pide 377 y cabe.
+        Lo abre el proceso principal entero, así que en Android ya salía
+        apagado con `disabled={!nativeAvailable}`: 44 px de una barra de 384
+        que no hacían nada. El de los tres puntos NO: cuatro de sus seis
+        entradas son funciones del pintor -Buscar, Mezclador, Ajustes- y
+        quitarlo dejó el teléfono sin manera de llegar a los ajustes desde el
+        editor. Está de vuelta, con lo que allí funciona.
+
+        El resto del sitio sale de apretar la propia barra en el teléfono:
+        separaciones de 2 px en vez de 4, sin las rayitas, y Export con menos
+        aire. Medido: la fila pedía 473 px en 384 y ahora cabe.
       */}
       {nativeAvailable && (
       <button
@@ -279,7 +298,7 @@ export function TitleBar({
             <HomeIcon size={15} />
           </button>
 
-          <span aria-hidden className="mx-1 h-4 w-px bg-panel-700" />
+          {!phone && <span aria-hidden className="mx-1 h-4 w-px bg-panel-700" />}
 
           {/* Undo and Redo where CapCut keeps them, by the history they walk. */}
           <div className="app-no-drag flex items-center gap-0.5">
@@ -314,7 +333,9 @@ export function TitleBar({
             </div>
           </div>
 
-          <div className="min-w-4 flex-1" />
+          {/* El hueco que separa los dos grupos. Su mínimo de 16 px era el
+              último píxel que sobraba en 384: con él la fila pedía 385. */}
+          <div className={`flex-1 ${phone ? 'min-w-0' : 'min-w-4'}`} />
 
           {/* Panels that are out in windows of their own, beside the buttons
               for the ones that are here. */}
@@ -344,7 +365,7 @@ export function TitleBar({
                 {panelToggle('inspector', PanelRight, 'Ctrl+4')}
               </div>
 
-              <span aria-hidden className="mx-1 h-4 w-px bg-panel-700" />
+              {!phone && <span aria-hidden className="mx-1 h-4 w-px bg-panel-700" />}
             </>
           )}
 
@@ -352,14 +373,11 @@ export function TitleBar({
             <NotificationsButton />
           </div>
 
-          {nativeAvailable && (
           <button
             ref={moreButton}
             type="button"
             data-testid="titlebar-more"
             aria-haspopup="menu"
-            /* Sin menú nativo no abre nada: que se vea apagado y no mienta. */
-            disabled={!nativeAvailable}
             aria-expanded={menu !== null && menu.label === t('titlebar.more')}
             className="tool-button app-no-drag w-7 px-0"
             onClick={openMore}
@@ -367,12 +385,11 @@ export function TitleBar({
           >
             <MoreHorizontal size={16} />
           </button>
-          )}
 
           <button
             type="button"
             data-testid="titlebar-export"
-            className="button-primary app-no-drag ml-1.5 h-[30px] px-5"
+            className={`button-primary app-no-drag h-[30px] ${phone ? 'ml-1 px-3' : 'ml-1.5 px-5'}`}
             disabled={!exportAvailable}
             onClick={onExport}
             {...tip(t('toolbar.export'), {

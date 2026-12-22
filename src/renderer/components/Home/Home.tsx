@@ -469,7 +469,7 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
                       type="button"
                       aria-label={t('home.removeCard', { name: project.name })}
                       title={t('home.removeHint')}
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-slate-300 opacity-0 backdrop-blur transition-opacity duration-150 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+                      className="home-card-remove absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-slate-300 opacity-0 backdrop-blur transition-opacity duration-150 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
                       onClick={() => void forget(project.path)}
                     >
                       <X size={14} />

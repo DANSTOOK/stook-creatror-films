@@ -1258,3 +1258,51 @@ a bloque.
 1:00 de vídeo a 1920×1080, 1800 fotogramas, en 5,1 s de reloj —**11,7× el
 tiempo real**—, y el MP4 resultante carga, dura 60,000 s exactos, mide
 1920×1080 y busca al segundo 30.
+
+## Barrido de toda la aplicación con un dedo (21 dic 2026)
+
+Un recorrido sistemático en vez de ir por capturas: una función que, en cada
+pantalla, busca tres cosas -contenido recortado sin forma de deslizarlo,
+controles por debajo de 40 px que no estén envueltos en una fila mayor, y lo
+que cae fuera del borde sin un carril que lo alcance- pasada por la pantalla
+de inicio, las tres pestañas del editor, Ajustes, el mezclador y el buscador,
+en vertical (384×767), apaisado (767×360) y tableta táctil (767×1024).
+
+**Lo primero fue deshacer un error mío.** Al quitar el botón «…» de la barra
+en Android lo di por muerto porque llamaba a `appMenuInvoke`. Cuatro de sus
+seis entradas no lo llaman: Buscar, Mezclador y Ajustes son funciones del
+pintor. Es decir, había dejado el teléfono sin manera de llegar a los ajustes
+-y por tanto al idioma- una vez dentro del editor. Vuelve, con las dos que sí
+necesitan proceso principal fuera. El sitio sale de apretar la barra en el
+teléfono: separaciones de 2 px, sin rayitas, Export con menos aire y el hueco
+central sin mínimo. El del logo sí se queda fuera: lo abre entero el proceso
+principal.
+
+**Lo que no se podía tocar.** Dos controles se pintan con `opacity-0` y sólo
+aparecen al pasar el ratón, que un dedo nunca hace: la X que quita un
+proyecto de recientes y la papelera de una plantilla. Ninguno tiene menú de
+pulsación larga detrás, así que en el teléfono no había forma de quitar un
+reciente. (El de borrar pista también es invisible y se queda así: la
+pulsación larga sobre la cabecera ya abre un menú con «Eliminar pista».)
+
+**Los seis colores de acento**, en Ajustes, eran círculos de 24 px. El primer
+intento -dejar el dibujo y agrandar sólo la zona de toque con un
+pseudoelemento- no funciona: donde esa zona pisa al vecino, el vecino está
+pintado encima y se queda el toque. Medido, la zona útil quedaba en 13 px.
+Ahora el botón mide 44 y el color se pinta en su caja de contenido, así que
+el círculo sigue siendo de 24.
+
+**La misma trampa, cuatro veces.** Las reglas de este fichero se imprimen
+antes que las utilidades de Tailwind, así que una regla de una clase *empata*
+con una utilidad y pierde. Pasó con `overflow-y` en la pantalla de inicio, con
+el hueco de la fila de acentos, y con `width`/`height` de los círculos -donde
+entró el relleno pero no el tamaño, y los colores quedaron pintados en 4 px:
+seis puntos en vez de seis círculos-. **Si una declaración tiene utilidad
+equivalente escrita en el elemento, la clase va dos veces.**
+
+**Lo que el panel de pruebas no puede decir.** Por debajo de 768 px emula
+dedo; por encima, no. Así que una tableta de 800 px se mide ahí como si
+tuviera ratón y todas las reglas `pointer: coarse` salen apagadas: 60 falsos
+positivos de 28 px y la fila de herramientas sin su carril. Para mirar una
+tableta de verdad hay que usar 767×1024, que ya no es clase teléfono y sí
+emula dedo. Ahí: cero recortes y cero fuera de pantalla.

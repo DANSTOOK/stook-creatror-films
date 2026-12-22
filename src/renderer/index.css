@@ -1074,6 +1074,62 @@
     .media-actions .media-action-remove {
       display: none;
     }
+
+    /*
+      Lo que sólo existía al pasar el ratón, y en un teléfono no existe.
+
+      Dos controles quedaban fuera del alcance de un dedo: la X que quita un
+      proyecto de la lista de recientes y la papelera de una plantilla. Los
+      dos se pintan con `opacity-0` y sólo aparecen con `group-hover`, que un
+      dedo nunca provoca, y ninguno de los dos tiene menú de pulsación larga
+      detrás. En el teléfono no había ninguna forma de quitar un reciente.
+
+      (El de borrar pista también es invisible y se deja así: ahí la pulsación
+      larga sobre la cabecera abre un menú que ya lleva «Eliminar pista».)
+
+      La clase va dos veces porque `opacity-0` de Tailwind se imprime después.
+    */
+    .home-card-remove.home-card-remove,
+    .template-delete.template-delete {
+      opacity: 1;
+    }
+
+    .home-card-remove.home-card-remove {
+      height: var(--control-h);
+      width: var(--control-h);
+    }
+
+    /*
+      Los seis colores de acento eran círculos de 24 px.
+
+      Primer intento: dejar el dibujo en 24 y agrandar sólo la zona de toque
+      con un pseudoelemento que sobresaliera 10 px. No vale. Donde esa zona
+      pisa al círculo vecino, el vecino está pintado encima -son todos
+      posicionados y gana el último del documento-, así que medio objetivo se
+      lo queda el color de al lado. Medido: la zona útil quedaba en 13 px, aún
+      menos que el propio círculo.
+
+      Así que crece el botón entero hasta 44 y el color se pinta sólo en su
+      caja de contenido: `background-clip: content-box` con 10 px de relleno
+      deja el mismo círculo de 24 dentro de un objetivo de 44. El aro del
+      elegido pasa a rodear el botón, que es como se marca un color escogido
+      en cualquier selector. Seis a 44 con sus huecos suman 294 px y el panel
+      da 352.
+    */
+    /* Clase doble: `w-6` y `h-6` están escritas en el botón y se imprimen
+       después. Sin doblarla entró sólo el relleno y el color quedó pintado
+       en una caja de 4 px: seis puntos en vez de seis círculos. */
+    .accent-swatch.accent-swatch {
+      width: var(--control-h);
+      height: var(--control-h);
+      padding: 10px;
+      background-clip: content-box;
+    }
+
+    /* Los tres de tema medían 30 px de alto en una fila que tiene sitio. */
+    .theme-choice {
+      min-height: var(--control-h);
+    }
   }
 
   /* The dense size, for icon buttons in rows that repeat (track headers, lists). */

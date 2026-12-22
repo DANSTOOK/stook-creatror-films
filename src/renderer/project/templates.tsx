@@ -128,7 +128,7 @@ export function MyTemplates({ onOpen }: { onOpen(template: ProjectTemplate): voi
             </button>
             <button
               type="button"
-              className="tool-button tool-button-dense w-6 px-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              className="template-delete tool-button tool-button-dense w-6 px-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               aria-label={tr('template.delete')}
               onClick={() => void window.filmora.templateDelete(template.id).then(refresh)}
             >
