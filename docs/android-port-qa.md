@@ -1054,3 +1054,23 @@ Por debajo de 900 px de ancho o 520 de alto:
 - los cinco chips del kit suben de 28 px al suelo táctil.
 
 Escritorio a 1280×800: las dos columnas, intactas.
+
+### Y los paneles de dentro, medidos uno por uno
+
+«En algunos menús mejoró pero aún le falta mucho.» Medido en los tres paneles
+que abren las pestañas, a 767×360:
+
+- **Inspector**: los tres desplegables de Ajustes del proyecto — forma, tamaño
+  y fotogramas por segundo — medían **24 px de alto**. La causa es la misma
+  clase de siempre vista por el otro lado: `--control-h-dense` sube a 40 con el
+  puntero grueso, pero `h-control-dense` es una clase de Tailwind con **24
+  escrito dentro**, así que todo lo que la lleva se quedaba en 24 dijera lo que
+  dijera la variable. Eso es casi todo el Inspector: posición, escala, cada
+  número de cada panel. Un suelo sobre la clase los alcanza a todos.
+- **El interruptor** (fondo transparente) medía 26×16: 7 mm por 4. Está
+  dibujado, no compuesto — el pulgar es un degradado radial en el fondo — así
+  que crecerlo es crecer el dibujo con él: la pista, la celda del pulgar, su
+  radio y lo que recorre al encenderse. Ahora 48×28, que es lo que Material le
+  da a un interruptor en un teléfono.
+- **Biblioteca**: 15 controles, ninguno por debajo del suelo. Nada que hacer.
+- **Línea de tiempo**: limpia salvo los nombres de pista, ya subidos a 32.

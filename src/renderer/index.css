@@ -923,6 +923,42 @@
     }
 
     /*
+      The dense size is 24 px, and the coarse pointer raises the variable to
+      40 - but h-control-dense is a Tailwind class with 24 written into it, so
+      every control wearing it stayed at 24 whatever the variable said. That
+      is most of the Inspector: the project's shape, size and frame rate, the
+      position and scale fields, every number in a panel. A floor catches them
+      wherever the class is used.
+    */
+    .h-control-dense,
+    .numeric-input {
+      min-height: var(--control-h-dense);
+    }
+
+    /*
+      The switch is 26x16 - a target of 7 mm by 4. It is drawn rather than
+      composed, with the thumb painted as a radial gradient in the background,
+      so growing it means growing the painting with it: the track, the cell the
+      thumb is drawn in, its radius, and how far it travels when it is on. The
+      proportions are the ones above, at 48x28 instead of 26x16, which is the
+      size Material gives a switch on a phone.
+    */
+    input[type='checkbox'][role='switch'] {
+      width: 48px;
+      height: 28px;
+      background-size: 28px 26px;
+    }
+
+    input[type='checkbox'][role='switch']:not(:checked) {
+      background-image: radial-gradient(circle, theme('colors.slate.200') 8px, transparent 8.5px);
+    }
+
+    input[type='checkbox'][role='switch']:checked {
+      background-image: radial-gradient(circle, white 8px, transparent 8.5px);
+      background-position: 19px center;
+    }
+
+    /*
       The same mistake as the splitter, in the media panel: the buttons over a
       clip's corner - add at the playhead, remove - are drawn transparent and
       only appear on hover, which a finger never does. Here it costs more than
