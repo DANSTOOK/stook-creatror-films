@@ -46,6 +46,7 @@ import {
   type ImportOutcome,
 } from '@renderer/media/importMedia';
 import { assetsInBin, binPath, childBins, countAssetsDeep } from '@renderer/media/bins';
+import { useWindowSizeClass } from '@renderer/layout/useWindowSizeClass';
 import { useFlip } from '@renderer/motion/useFlip';
 import { ProxyBar } from './ProxyBar';
 import { suggestProxies } from '@renderer/media/useProxies';
@@ -241,6 +242,8 @@ function DropMore({ label, hint, onClick }: { label: string; hint: string; onCli
 export function MediaLibrary(): JSX.Element {
   const assets = useProjectStore((state) => state.assets);
   const bins = useProjectStore((state) => state.bins);
+  /** Una ventana de teléfono: la misma clase que pone los paneles de uno en uno. */
+  const unaMano = useWindowSizeClass() === 'compact';
   const currentBinId = useProjectStore((state) => state.currentBinId);
   // The clip a three-point edit (comma, full stop) takes its source from.
   const selectedAssetId = useProjectStore((state) => state.ui.selectedAssetId);
@@ -712,14 +715,27 @@ export function MediaLibrary(): JSX.Element {
         is lit in the accent; arrow keys (up and down, or left and right) move
         between them. The rail and what it opens sit side by side.
       */}
-      <div className="flex min-h-0 flex-1">
+      {/*
+        Y en un teléfono, cruzada arriba en vez de en pie a un lado.
+
+        De pie son 62 px de los 390 -una sexta parte del ancho- para once
+        nombres en letra de 10 px, con «Backgrou...» cortado y las dos últimas
+        pestañas por debajo del borde de abajo. Cruzada es una fila que se
+        arrastra con el pulgar, como la de CapCut o la de VN, y el panel
+        recupera el ancho entero para lo que de verdad se mira: las miniaturas.
+      */}
+      <div className={`flex min-h-0 flex-1 ${unaMano ? 'flex-col' : ''}`}>
       <div
         ref={tabIndicator.containerRef}
         role="tablist"
-        aria-orientation="vertical"
+        aria-orientation={unaMano ? 'horizontal' : 'vertical'}
         aria-label={tr('library.tabs')}
         data-testid="library-rail"
-        className="library-rail relative flex w-[62px] shrink-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-r border-panel-800 p-1"
+        className={`library-rail relative flex shrink-0 gap-0.5 p-1 ${
+          unaMano
+            ? 'w-full flex-row overflow-x-auto overflow-y-hidden border-b border-panel-800'
+            : 'w-[62px] flex-col overflow-y-auto overflow-x-hidden border-r border-panel-800'
+        }`}
       >
         {/* The moving highlight is the accent now, not a grey tile: the open
             tab is filled with the app's blue and underlined with it, so which
@@ -742,7 +758,7 @@ export function MediaLibrary(): JSX.Element {
             // because the visible label (or its sr-only copy) is already the
             // accessible name; the tip only adds the one-line description.
             {...tip(tr(LIBRARY_TAB_LABEL[id]), { hint: tr(LIBRARY_TAB_TIP[id]), named: false })}
-            className={`library-tab press relative flex w-full shrink-0 flex-col items-center justify-center gap-1 rounded-menu px-0.5 py-1.5 transition-colors ${
+            className={`library-tab press relative flex shrink-0 flex-col items-center justify-center gap-1 rounded-menu py-1.5 transition-colors ${unaMano ? 'w-[68px] px-1' : 'w-full px-0.5'} ${
               tab === id ? 'font-semibold text-accent-hover' : 'text-slate-400 hover:bg-panel-800 hover:text-slate-200'
             }`}
             onClick={() => setTab(id)}
@@ -813,7 +829,16 @@ export function MediaLibrary(): JSX.Element {
           Media Pool keeps its bin list, once the panel is wide (index.css). */}
       {tab === 'media' && (
       <div className="media-browser-body flex min-h-0 flex-1 flex-col">
-      {!libraryEmpty && (
+      {/*
+        La lista de carpetas, sólo si hay alguna carpeta.
+
+        En una ventana de teléfono esto era una fila entera -«Master», con su
+        cuenta a la derecha- encima de las miniaturas, y debajo otra con el
+        mismo nombre otra vez. Con una sola carpeta no hay nada que elegir:
+        todo lo que se importa va ahí. En cuanto hay una subcarpeta vuelve,
+        porque entonces sí hay a dónde ir, y en ventana ancha no se va nunca.
+      */}
+      {!libraryEmpty && (bins.length > 0 || !unaMano) && (
         <nav
           role="tree"
           aria-label={tr('media.bins')}
@@ -838,8 +863,8 @@ export function MediaLibrary(): JSX.Element {
               <span aria-hidden className="mb-1 grid h-11 w-11 place-items-center rounded-lg border border-panel-700 bg-panel-800 text-slate-400">
                 <Upload size={20} />
               </span>
-              <span className="text-sm font-semibold text-slate-200">{tr('media.dropHere')}</span>
-              <span className="text-2xs leading-relaxed text-slate-400">{tr('media.dropHint')}</span>
+              <span className="text-sm font-semibold text-slate-200">{tr(unaMano ? 'media.tapHere' : 'media.dropHere')}</span>
+              <span className="text-2xs leading-relaxed text-slate-400">{tr(unaMano ? 'media.tapHint' : 'media.dropHint')}</span>
             </button>
           </div>
         ) : (
@@ -856,7 +881,7 @@ export function MediaLibrary(): JSX.Element {
               <span className="flex-1" />
               {/* Thumbnail size, on a slider as Premiere and Resolve have it.
                   Double-click puts it back, as Premiere's does. */}
-              {view === 'grid' && (
+              {view === 'grid' && !unaMano && (
                 <label className="media-zoom flex shrink-0 items-center gap-1 text-slate-400" {...tip(tr('media.thumbSize'), { hint: tr('media.thumbSizeHint'), named: false })}>
                   <ImageIcon size={10} aria-hidden />
                   <input
@@ -875,7 +900,11 @@ export function MediaLibrary(): JSX.Element {
                   <ImageIcon size={14} aria-hidden />
                 </label>
               )}
-              {/* Thumbnails or list: two choices, one always on, so a segmented pair. */}
+              {/* Thumbnails or list: two choices, one always on, so a segmented pair.
+                  En el teléfono no: la rejilla es la que sirve ahí -una lista de
+                  nombres sin imagen no dice cuál es cuál- y el par era otro trozo
+                  de mando de escritorio encima de las miniaturas. */}
+              {!unaMano && (
               <div role="radiogroup" aria-label={tr('media.view')} className="flex shrink-0 items-center rounded-control bg-panel-950 p-px">
                 {(
                   [
@@ -899,6 +928,7 @@ export function MediaLibrary(): JSX.Element {
                   </button>
                 ))}
               </div>
+              )}
             </div>
 
             {visibleAssets.length === 0 && (
@@ -970,7 +1000,13 @@ export function MediaLibrary(): JSX.Element {
             {/* The room under the clips is where more go: a place to drop or
                 click, the height that is left - a few clips in a tall panel or
                 a window of its own no longer sit over an empty void. */}
-            {visibleAssets.length > 0 && <DropMore label={tr('media.dropMore')} hint={tr('media.dropMoreHint')} onClick={handleImportClick} />}
+            {visibleAssets.length > 0 && (
+              <DropMore
+                label={tr(unaMano ? 'media.tapMore' : 'media.dropMore')}
+                hint={tr(unaMano ? 'media.tapMoreHint' : 'media.dropMoreHint')}
+                onClick={handleImportClick}
+              />
+            )}
           </div>
         )}
       </div>

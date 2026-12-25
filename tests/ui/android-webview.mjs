@@ -201,13 +201,17 @@ export function sondasDeDedo(window) {
         // Lo que importa es que haya algo que tocar ahí abajo.
         const sitios = e.querySelectorAll('button, input, select, summary, a[href], [role="tab"], [role="radio"], [role="option"]');
         let perdidos = 0;
+        const quienes = [];
         for (const s of sitios) {
           const c = s.getBoundingClientRect();
-          if (c.height > 0 && c.top > caja.bottom - 2) perdidos += 1;
+          if (c.height > 0 && c.top > caja.bottom - 2) {
+            perdidos += 1;
+            if (quienes.length < 3) quienes.push(s.dataset?.testid ?? s.getAttribute('aria-label') ?? (s.textContent ?? '').trim().slice(0, 18) ?? s.tagName);
+          }
         }
         if (perdidos === 0) continue;
         const nombre = e.dataset?.testid ?? (typeof e.className === 'string' ? e.className.split(' ')[0] : '') ?? e.tagName;
-        salida.push(String(nombre || e.tagName).slice(0, 28) + ': ' + perdidos + ' sin alcance, ' + escondido + 'px escondidos');
+        salida.push(String(nombre || e.tagName).slice(0, 28) + ': ' + perdidos + ' sin alcance (' + quienes.join(', ') + '), ' + escondido + 'px escondidos');
       }
       return salida;
     });

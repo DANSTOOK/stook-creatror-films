@@ -226,6 +226,8 @@ export function Timeline(): JSX.Element {
   // buttons move into the track menu, which a long press opens. That is what
   // makes 104px enough - 168px beside a 390px timeline was 43% of it.
   const windowSize = useWindowSizeClass();
+  /** Una ventana de teléfono. */
+  const unaMano = windowSize === 'compact';
   const headerWidth = trackHeaderWidth(windowSize);
   const headerButtons = trackButtonsInHeader(windowSize);
   // Re-renders the toolbar when the language changes; menus read `t` as they open.
@@ -2043,6 +2045,16 @@ export function Timeline(): JSX.Element {
         segmented control, since exactly one is always chosen.
       */}
       <header className="timeline-toolbar panel-header gap-0 !px-0">
+        {/*
+          En el teléfono, la palabra «Línea de tiempo» no está.
+
+          Ese hueco mide lo que las cabeceras de pista -104 px de los 390-, y
+          lo gastaba en un título que no cabía («Lín...») y en el botón de
+          sacar el panel a otra ventana, que en Android no existe. Mientras
+          tanto la papelera, al otro extremo de la fila, quedaba cortada por el
+          borde. Abajo hay tres pestañas que ya dicen dónde estás.
+        */}
+        {!unaMano && (
         <span className="flex shrink-0 items-center gap-1 pl-3 pr-2" style={{ width: headerWidth }}>
           <span className="min-w-0 flex-1 truncate">{tr('timeline.title')}</span>
           {/* Off to a screen of its own, as Resolve's dual-screen layout gives it. */}
@@ -2050,6 +2062,7 @@ export function Timeline(): JSX.Element {
             <DetachButton panel="timeline" wordless />
           </span>
         </span>
+        )}
         <div className="scf-tool-strip flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-2 font-normal">
           <div ref={toolIndicator.containerRef} role="radiogroup" aria-label={tr('timeline.tools')} className="toolbar-group relative">
             <span ref={toolIndicator.indicatorRef} aria-hidden className="scf-indicator rounded-control bg-panel-600" />

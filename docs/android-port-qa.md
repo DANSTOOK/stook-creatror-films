@@ -1807,3 +1807,62 @@ inalcanzables.
   ventana.
 - Del teléfono, lo de siempre: el selector del sistema poniendo el fichero donde
   se elija, y cuánto tarda de verdad una exportación en un MediaCodec.
+
+## Salir al inicio sin perder nada, y menos cosas en pantalla (25 dic 2026)
+
+Dicho así: «al salirse al inicio parece que no se guarda bien lo que lleve
+editando», y «que sea más intuitiva, adaptada a celular, más simple y sencilla
+en la visualización». Son dos cosas, y la primera eran dos fallos.
+
+### Atrás se llevaba la aplicación
+
+En el teléfono no hay más que Atrás para volver: con 390 px no hay barra de menú
+ni flecha en la de arriba. Y Atrás, sin ningún menú ni diálogo abierto, no tenía
+a dónde ir. `wry` lo manda al historial del WebView; esta página nunca navega;
+así que cada Atrás era el último y terminaba la actividad, con lo que hubiera sin
+guardar dentro.
+
+Los menús y los diálogos ya sostenían una entrada del historial para que Atrás
+los cerrara a ellos en vez de a la aplicación (`layout/backStack.ts`). Ahora el
+editor sostiene otra: Atrás vuelve al inicio pasando por la pregunta de guardar,
+y si se cancela la entrada se repone -una entrada gastada y no repuesta dejaría
+el siguiente Atrás contra la aplicación otra vez.
+
+### Y el guardado automático estaba apagado en el teléfono
+
+Su guardia era `hasNativeBridge()`, es decir «¿hay proceso principal?». En
+Android no lo hay, así que no corría ni a los cinco minutos ni nunca. Justo donde
+más falta hace: allí la aplicación no la cierra el usuario, la cierra Android
+cuando necesita memoria. Ahora la guardia es «¿hay dónde escribir?», y además
+guarda al irse de la pantalla (`visibilitychange` a oculto y `pagehide`), que en
+un teléfono es el momento y puede no haber otro. Con fichero lo escribe; sin
+fichero todavía deja la instantánea que el inicio ofrece de vuelta.
+
+La ventana de prueba no se puede esconder -Chromium la da por visible aunque lo
+esté, y `Emulation.setPageVisibilityOverride` no existe en este CDP-, así que la
+batería llama al mismo camino por su nombre (`__scfAutosave.now()`).
+
+### Lo que se quitó de en medio
+
+| Lo que había | Lo que hay |
+| --- | --- |
+| El carril de la biblioteca de pie: 62 px de los 390, once nombres en letra de 10 px, «Backgrou...» cortado y dos fichas por debajo del borde | Una fila cruzada arriba que se arrastra con el pulgar, y el panel con el ancho entero |
+| Cuatro botones de «sacar el panel a otra ventana», uno por panel | Ninguno: en Android no hay segunda ventana. Uno de ellos le robaba el sitio a la papelera de la línea de tiempo |
+| «Master» en una fila, y debajo otra vez con su cuenta, su regulador de tamaño y el par rejilla/lista | El nombre y la cuenta. La lista de carpetas vuelve en cuanto hay una subcarpeta |
+| «Suelta más archivos aquí», 185 px de rectángulo de puntos | Una franja de 56 px que dice «Añadir más», con las palabras de un teléfono: aquí no se suelta nada ni hay Explorador |
+| Miniaturas de 78 px, cuatro por fila | Tres por fila a 112, como las de CapCut |
+| «Lín...» y un botón inútil ocupando 104 px de la barra de la línea de tiempo, con la papelera cortada al otro extremo | La barra entera para las herramientas |
+| Cabeceras de pista de 104 px (27% de la línea) | 72, que es lo que mide «Video 1» |
+| Sin proyectos todavía, una caja vacía de 256 px entre los botones y el formulario | Una línea |
+
+Y un fallo que esto destapó: el carril cruzado se lleva 45 px de alto, y con
+ellos la ficha de subtítulos dejó de caber. El tercer botón -«Pista de subtítulos
+nueva»- quedaba fuera de alcance. Dos causas, las dos arregladas: una caja que
+repartía alto sin ser `flex` (su hijo medía lo que medía su contenido y se salía
+por arriba hasta un `overflow: hidden`), y el estado vacío de los paneles, que
+centraba sin poder desplazarse -centrar lo que no cabe reparte lo que sobra por
+arriba **y** por abajo, y lo de abajo no hay manera de alcanzarlo.
+
+Lo encontró el recorrido con el dedo, no una mirada: ahora dice también **qué**
+mando se queda fuera, que es lo que convirtió «92 px escondidos» en una línea de
+código.

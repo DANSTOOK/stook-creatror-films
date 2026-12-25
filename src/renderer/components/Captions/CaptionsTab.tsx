@@ -74,7 +74,16 @@ export function CaptionsTab(): JSX.Element {
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1">{view === 'list' ? <TranscriptPanel /> : <TextEditPanel />}</div>
+      {/*
+        En columna, y no en bloque.
+
+        Esta caja repartía el alto que le tocaba -268 px- pero no era un flex,
+        así que el panel de dentro era un bloque y medía lo que medía su
+        contenido: 317. Los 49 que sobraban se salían hacia arriba hasta la
+        ficha de medios, que los escondía, y con ellos el tercer botón de la
+        ficha de subtítulos. En columna el panel vuelve a caber y a desplazarse.
+      */}
+      <div className="flex min-h-0 flex-1 flex-col">{view === 'list' ? <TranscriptPanel /> : <TextEditPanel />}</div>
     </div>
   );
 }

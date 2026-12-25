@@ -1563,6 +1563,12 @@ export const en = {
   'media.dropMore': 'Drop more files here, or click to add them',
   'media.dropMoreHint': 'Video, audio and pictures - or a whole folder from Explorer.',
   'media.dropHere': 'Drop files here',
+  // On a touch screen nothing is dropped and there is no Explorer: the same
+  // invitation, in the words of the thing in front of you.
+  'media.tapMore': 'Add more media',
+  'media.tapMoreHint': 'Video, audio and pictures from this device.',
+  'media.tapHere': 'Add video, audio or pictures',
+  'media.tapHint': 'From this device, to use in the edit.',
   'media.dropHint': 'or click to browse. Video, audio, and transparent PNG sprite sheets.',
   'media.dropToImport': 'Drop to import',
   'media.dropInto': 'Drop to import into {name}',

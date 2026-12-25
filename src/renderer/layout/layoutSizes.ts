@@ -282,7 +282,17 @@ export function phoneViewerHeight(spaceHeight: number): number {
  * holds "Video 1" and "Audio 1" whole.
  */
 export const TRACK_HEADER_PX = 168;
-export const TRACK_HEADER_COMPACT_PX = 104;
+/*
+  Y 104 seguían siendo mucho.
+
+  En un teléfono de 390 px, 104 de nombres de pista son el 27% de la línea de
+  tiempo gastados en «Video 2», «Video 1», «Audio 1» -tres palabras que no
+  cambian nunca y que el color de la pista ya dice-. Los editores de teléfono
+  no enseñan ninguna. Aquí se quedan, porque sin ellas no hay dónde tocar para
+  el menú de la pista ni dónde ver que una está muda, pero en 72: entra
+  «Video 1» entero en letra de 12 px y la línea de tiempo gana 32 px.
+*/
+export const TRACK_HEADER_COMPACT_PX = 72;
 
 export const trackHeaderWidth = (size: WindowSizeClass): number =>
   size === 'compact' ? TRACK_HEADER_COMPACT_PX : TRACK_HEADER_PX;

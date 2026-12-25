@@ -1,5 +1,6 @@
 import { PanelsTopLeft, PictureInPicture2 } from 'lucide-react';
 import { tip } from '@renderer/components/Tooltip/Tooltip';
+import { hasNativeBridge } from '@renderer/media/importMedia';
 import { useT } from '@renderer/i18n';
 import { useWorkspaceStore, type DetachablePanel } from '@renderer/store/useWorkspaceStore';
 import { usePanelWindow } from './panelWindowContext';
@@ -28,6 +29,17 @@ export function DetachButton({
   const detached = useWorkspaceStore((state) => state.detached[panel]);
   const setDetached = useWorkspaceStore((state) => state.setDetached);
   const scope = usePanelWindow();
+
+  /*
+    En el teléfono no hay segunda ventana a la que irse.
+
+    Este botón pide una ventana del sistema, y el WebView de Android es una y
+    sola. Estaba en la cabecera de cada panel -visor, medios, línea de tiempo,
+    inspector-, así que eran cuatro botones de 44 px que no podían hacer nada,
+    uno de ellos robándole el sitio a las herramientas de la línea de tiempo.
+    Donde no hay puente nativo, no se dibuja.
+  */
+  if (!hasNativeBridge()) return null;
 
   if (detached) {
     if (scope?.panel !== panel) return null;

@@ -163,6 +163,40 @@ async function main() {
     );
 
     /*
+      Y lo que se quitó de en medio para que esto se vea en un teléfono.
+
+      El carril de la biblioteca iba de pie a un lado: 62 px de los 390 para
+      once nombres en letra de 10 px, con las dos últimas fichas por debajo del
+      borde. Ahora es una fila que se arrastra con el pulgar y el panel tiene el
+      ancho entero. Y los botones de «sacar el panel a otra ventana» -uno por
+      panel- pedían una segunda ventana del sistema, que en Android no hay.
+    */
+    const limpieza = await window.evaluate(() => {
+      const carril = document.querySelector('[data-testid="library-rail"]');
+      const fichas = [...document.querySelectorAll('[data-testid^="library-tab-"]')];
+      const caja = carril?.getBoundingClientRect();
+      return {
+        orientacion: carril?.getAttribute('aria-orientation') ?? null,
+        ancho: caja ? Math.round(caja.width) : 0,
+        fichas: fichas.length,
+        // Una fila que se arrastra: todas caben a lo largo del recorrido, no de la pantalla.
+        alcanzables: carril ? fichas.every((f) => f.offsetLeft + f.offsetWidth <= carril.scrollWidth + 2) : false,
+        desacoplar: document.querySelectorAll('[data-testid^="detach-"]').length,
+        ventana: window.innerWidth,
+      };
+    });
+    check(
+      'la biblioteca va cruzada arriba, con sus once fichas al alcance del pulgar',
+      limpieza.orientacion === 'horizontal' && limpieza.fichas === 11 && limpieza.alcanzables && limpieza.ancho > limpieza.ventana * 0.9,
+      `${limpieza.orientacion}, ${limpieza.fichas} fichas en ${limpieza.ancho}px de ${limpieza.ventana}`,
+    );
+    check(
+      'y ni un botón de sacar el panel a otra ventana, que en Android no existe',
+      limpieza.desacoplar === 0,
+      `${limpieza.desacoplar} botones`,
+    );
+
+    /*
       El menú largo de un corte, que en el teléfono se abre con el dedo quieto.
 
       Dos cosas que ya han fallado aquí: las filas salían a 28 px -nueve

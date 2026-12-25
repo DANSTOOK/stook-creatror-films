@@ -2161,6 +2161,25 @@ section[data-section] > [id^='inspector-section-'],
     overflow-y: visible;
   }
 
+  /*
+    Y sin proyectos todavía, una línea y no una caja de 256 px.
+
+    El hueco vacío está pensado para el escritorio: ahí ocupa el campo que
+    queda al lado de la columna de crear, y dejarlo en blanco bajo un título
+    solo quedaba peor. En el teléfono no hay campo al lado -hay una columna
+    que se desplaza-, así que era un cuarto de pantalla de nada, justo entre
+    los botones y el formulario, empujando todo lo demás hacia abajo.
+  */
+  .scf-home-recent > div[class]:only-child {
+    min-height: 0;
+    height: auto;
+    padding: 0.75rem 1rem;
+  }
+
+  .scf-home-recent > div[class]:only-child > span[class] {
+    display: none;
+  }
+
   .scf-home-start {
     order: 2;
   }
@@ -2229,6 +2248,44 @@ section[data-section] > [id^='inspector-section-'],
   workspace picker. There it is not needed either: the panel under it carries
   the same name in its own header.
 */
+/*
+  «Arrastra más ficheros aquí» no puede ocupar media pantalla en un teléfono.
+
+  Esa caja es `flex-1`: se queda con todo lo que sobre. En el escritorio eso
+  está bien, porque lo que sobra es el hueco debajo de una rejilla ancha. En
+  una ventana de 390 px con un clip dentro, lo que sobraba eran 185 px -más
+  que la miniatura, el nombre y la cabecera juntos-, así que lo primero que
+  se veía al abrir los medios era un rectángulo vacío de puntos.
+
+  Aquí es una franja: las miniaturas arriba y la invitación debajo, de su
+  tamaño. La caja mide su propio alto y esconde el icono y la explicación
+  cuando no caben, así que basta con quitarle el reparto.
+
+  El selector lleva el atributo dos veces a propósito: las reglas de este
+  fichero salen antes que las utilidades de Tailwind, y `flex: 1` escrito en
+  la clase ganaría el empate.
+*/
+/*
+  Y las miniaturas, del tamaño de un dedo.
+
+  La rejilla mide el 20% del ancho del panel, que en el escritorio son dos
+  por fila junto al carril; en un panel de teléfono de 374 px salían cuatro
+  columnas de 78 px, que es un sello de correos para mirar un vídeo. Tres
+  por fila a 112, que es lo que enseña CapCut.
+*/
+@media (max-width: 899px) {
+  .media-grid.media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(clamp(104px, 30cqi, 160px), 1fr));
+  }
+}
+
+@media (max-width: 899px) {
+  [data-testid='media-drop-more'][data-testid] {
+    flex: none;
+    min-height: 56px;
+    margin-top: 0.5rem;
+  }
+}
 @media (max-width: 899px), (max-height: 520px) {
   .title-bar-center {
     display: none;
