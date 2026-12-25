@@ -1761,3 +1761,49 @@ medición se hace ahora dos veces y sólo cuenta lo que sigue corto en las dos.
 | Batería | Qué responde | Hoy |
 | --- | --- | --- |
 | `npm run test:android-recorrido:ui` | el viaje entero con un dedo, lo que no se alcanza, y qué canales ha rechazado el puente | 14/14 |
+
+## La tableta, y arrastrar con el dedo (25 dic 2026, de madrugada)
+
+Dos huecos del puerto que no cubría ninguna batería, y los dos se llenaron esta
+noche.
+
+**La clase de ventana de en medio.** Las otras tres baterías abren la ventana a
+390x844 y a 844x390: un teléfono de pie y tumbado, las dos compactas. La de en
+medio -600 a 839 px, una tableta de pie- no la tocaba ninguna, y ahí la interfaz
+es otra: no hay fichas abajo, los paneles se pliegan solos y se abren como
+cajones por encima de la imagen. `npm run test:android-tableta:ui` la recorre a
+768x1024 y a 1024x768. Encontró que los cajones no se cerraban con el dedo -sólo
+con Escape, que en una tableta no existe-, el nombre del proyecto en 28 px y la X
+de un aviso en 24.
+
+**Arrastrar un corte.** En un teléfono no hay otra forma de mover un corte de
+sitio, y no lo probaba nadie: el recorrido tocaba, mantenía el dedo quieto y
+pellizcaba. Ahora lo arrastra y mira el proyecto, del fotograma 0 al 45.
+
+### Lo que hay que saber para medir una interfaz que se mueve
+
+Las dos cosas que más tiempo costaron esta noche no eran fallos del editor, y
+las dos son trampas de la medición:
+
+| Lo que parecía | Lo que era |
+| --- | --- |
+| El arrastre con el dedo no movía el corte | Esperando a cada envío de evento, **cada uno tardaba tres segundos**: el menú del dedo quieto se abría a los 0,5 s y cancelaba el arrastre antes de que llegara el primer movimiento. Encolados y esperados juntos, el navegador los junta y el arrastre funciona. |
+| El mezclador se salía 10 px por el borde | Pasa **dos segundos** en `translateX(16px)` con opacidad 0 y luego aparece de golpe en su sitio. Medido antes, parecía que no cabía. |
+| Un botón de 40 px medía 38 | Un `matrix(0.96)` de la animación de entrada. `offsetHeight` mide el mando; `getBoundingClientRect`, lo que se ve. |
+
+De ahí tres reglas que ahora están en el andamio: medir la maquetación y no la
+pantalla, no acusar a una agarradera hasta que repita altura dos veces, y no
+juzgar dónde está una caja hasta que haya llegado -ni transparente ni desplazada.
+
+Y una comprobación nueva vale lo que vale su primer fallo: las dos primeras
+versiones de esto no podían fallar, y la tercera encontró tres bibliotecas
+inalcanzables.
+
+### Lo que sigue sin poder probarse aquí
+
+- `npm run test:screen-record:ui` se queda esperando la miniatura de la pantalla
+  a capturar. La ventana de prueba va oculta a propósito, y oculta no hay
+  miniatura que mirar. No es del puerto: no se puede comprobar sin enseñar una
+  ventana.
+- Del teléfono, lo de siempre: el selector del sistema poniendo el fichero donde
+  se elija, y cuánto tarda de verdad una exportación en un MediaCodec.
