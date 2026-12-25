@@ -100,7 +100,8 @@
     "build:android": "vite build --config vite.config.android.ts",
     "test:android:ui": "node ./tests/ui/android-arranque.mjs",
     "test:android-export:ui": "node ./tests/ui/android-exportacion.mjs",
-    "test:android-recorrido:ui": "node ./tests/ui/android-recorrido.mjs"
+    "test:android-recorrido:ui": "node ./tests/ui/android-recorrido.mjs",
+    "test:android-tableta:ui": "node tests/ui/android-tableta.mjs"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",

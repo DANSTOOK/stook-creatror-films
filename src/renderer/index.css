@@ -1271,6 +1271,21 @@
     .theme-choice {
       min-height: var(--control-h);
     }
+
+    /*
+      La X de un aviso: 24 px, y es lo único que cierra un aviso que tapa parte
+      de la pantalla. Crece ella y crece la píldora con ella, que en un teléfono
+      es lo que hacen los avisos de CapCut.
+    */
+    .scf-toast > button[aria-label] {
+      min-width: var(--control-h-dense);
+      min-height: var(--control-h-dense);
+    }
+
+    /* El nombre del proyecto, que es también el botón para cambiarlo: 28 px. */
+    button:has(> [data-testid='project-name']) {
+      min-height: var(--control-h);
+    }
   }
 
   /* The dense size, for icon buttons in rows that repeat (track headers, lists). */

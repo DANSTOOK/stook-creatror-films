@@ -233,7 +233,33 @@ export default function App(): JSX.Element {
       setRevealed({ media: false, inspector: false });
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+
+    /*
+      Y con el dedo, tocando fuera.
+
+      Escape cierra el cajón, y en una tableta no hay Escape. El botón de la
+      barra vuelve a cerrarlo, así que no era una trampa, pero tocar fuera es lo
+      que hace cualquier cajón de Android y es lo que se intenta primero.
+
+      Sólo con puntero grueso: en una ventana de escritorio estrecha -por debajo
+      de 1280 los paneles también se pliegan- el panel se cierra con su botón o
+      con Escape, y un clic fuera que lo cierre sin querer ahí es peor que no
+      tenerlo.
+    */
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const onDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      // El propio panel, la barra de arriba con sus botones, y cualquier cosa
+      // que flote por encima (un menú, un diálogo) no cuentan como «fuera».
+      if (target.closest('[data-testid="media-panel"], [data-testid="inspector-panel"], [data-testid="title-bar"], [role="menu"], [role="dialog"]')) return;
+      setRevealed({ media: false, inspector: false });
+    };
+    if (coarse) window.addEventListener('pointerdown', onDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (coarse) window.removeEventListener('pointerdown', onDown, true);
+    };
   }, [drawerOpen]);
   const hidden: Record<PanelKey, boolean> = {
     timeline: chosenHidden.timeline,

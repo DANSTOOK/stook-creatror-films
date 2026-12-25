@@ -20,6 +20,7 @@ import { installTheme } from './theme/theme';
 import { installKeyRemap } from './keys/remap';
 import { ghostCount, prepareGhosts } from './motion/ghost';
 import { zoomStats } from './components/Timeline/zoomMotion';
+import { windowSizeClass } from '@renderer/layout/layoutSizes';
 import { timelineRowOf } from './components/Timeline/TimelineCanvas';
 import { useCaptionJob } from './captions/captionJob';
 import { useCaptionModels } from './captions/captionModels';
@@ -57,6 +58,11 @@ prepareGhosts();
 (window as { __scfMediaStore?: typeof useMediaStore }).__scfMediaStore = useMediaStore;
 // The render queue's jobs, for its test.
 (window as { __scfExportQueue?: typeof useExportQueue }).__scfExportQueue = useExportQueue;
+// La clase de ventana por sus dos lados - la cuenta de Android, no una
+// inventada aquí. La batería de la tableta la pregunta con el tamaño real de
+// la ventana en vez de fiarse de una etiqueta: lo que se quiere comprobar es
+// que a 768 de ancho el editor se cree una tableta y no un teléfono.
+(window as { __scfSizeClass?: typeof windowSizeClass }).__scfSizeClass = windowSizeClass;
 // The mixer's meters read the engine; the probes count how often, and when.
 (window as { __scfAudioEngine?: typeof getAudioEngine }).__scfAudioEngine = getAudioEngine;
 
