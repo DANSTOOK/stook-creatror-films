@@ -49,8 +49,10 @@ export const useCaptionModels = create<ModelsState>((set, get) => ({
     // Con su .catch: el puente de Android es un Proxy, así que `api.captionsStatus`
     // existe siempre y la comprobación de arriba no vale de nada allí. Sin coger
     // el rechazo, abrir la ficha de subtítulos tiraba un error a la página.
-    const status = await api.captionsStatus().catch(() => null);
-    if (!status) return null;
+    const status = await api.captionsStatus().catch(() => undefined);
+    // `undefined` es «el puente no ha contestado»; un estado vacío sí se guarda,
+    // porque «no hay modelo» es una respuesta y el panel la pinta.
+    if (status === undefined) return null;
     set({ status });
     return status;
   },
