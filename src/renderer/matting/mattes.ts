@@ -127,7 +127,11 @@ export const useMattes = create<MattesState>((set, get) => ({
     const api = bridge();
     if (!api?.mattesStatus) return null;
     listen();
-    const status = await api.mattesStatus();
+    // Con su .catch, por lo mismo que en captionModels: el puente de Android es
+    // un Proxy y la comprobación de arriba allí no vale: `mattesStatus` existe
+    // siempre y rechaza, y el rechazo sin coger acababa de error en la página.
+    const status = await api.mattesStatus().catch(() => null);
+    if (!status) return null;
     set({ status });
     return status;
   },

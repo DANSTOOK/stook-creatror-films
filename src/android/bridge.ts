@@ -1,4 +1,5 @@
 import { exportarEnLaPagina } from './exportar';
+import { menuEnLaPagina } from './menu';
 import { proyectosEnLaPagina } from './proyectos';
 import { REPARTO, type Forma, type Monton } from './reparto.generated';
 
@@ -94,6 +95,10 @@ function nucleo(): Record<string, unknown> {
 
     // Exportar: WebCodecs comprime y las cajas del MP4 se escriben aquí.
     ...exportarEnLaPagina(),
+
+    // El menú de la aplicación, que es de donde el buscador de órdenes saca
+    // todo lo que sabe. Sin esto salía vacío.
+    ...menuEnLaPagina(),
 
     // El registro: en el escritorio va a un fichero de la carpeta de la app;
     // aquí a la consola, que es donde se lee un WebView por cable.

@@ -129,7 +129,10 @@ export function CommandPalette({ onClose, closing }: CommandPaletteProps): JSX.E
               aria-disabled={!command.enabled}
               data-testid={`palette-item-${command.id}`}
               data-active={index === active ? 'true' : undefined}
-              className={`flex cursor-pointer items-center gap-3 rounded-control px-2 py-1.5 ${
+              // `min-h-control`, no `h-control`: una orden con su atajo al lado cabe
+              // en una línea, pero el suelo del dedo tiene que poder crecer sin
+              // recortar la que no quepa.
+              className={`min-h-control flex cursor-pointer items-center gap-3 rounded-control px-2 py-1.5 ${
                 index === active ? 'bg-accent/20 ring-1 ring-accent/40' : 'hover:bg-panel-800'
               } ${command.enabled ? '' : 'opacity-40'}`}
               onMouseMove={() => setActive(index)}

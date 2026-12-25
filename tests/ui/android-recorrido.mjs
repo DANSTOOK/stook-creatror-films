@@ -103,9 +103,9 @@ async function main() {
     for (const preso of presos) inalcanzable.set(donde + ' ' + preso, true);
   };
   const cortas = new Map();
-  const medirAgarraderas = async (donde, dentroDe) => {
-    const flacas = await window.evaluate((selector) => {
-      const raiz = selector ? document.querySelector(selector) : document.body;
+  const medir = (selector) =>
+    window.evaluate((sel) => {
+      const raiz = sel ? document.querySelector(sel) : document.body;
       if (!raiz) return [];
       const salida = [];
       const sitios = raiz.querySelectorAll(
@@ -127,8 +127,20 @@ async function main() {
         salida.push(nombre + ':' + alto);
       }
       return salida;
-    }, dentroDe ?? null);
-    for (const flaca of flacas) cortas.set(donde + ' ' + flaca, true);
+    }, selector);
+
+  const medirAgarraderas = async (donde, dentroDe) => {
+    const flacas = await medir(dentroDe ?? null);
+    // Dos veces, con un respiro: las cosas entran con un muelle que las escala,
+    // y medido a media entrada un botón de 40 px da 38. Sólo cuenta lo que sigue
+    // corto cuando ya se ha parado.
+    if (flacas.length === 0) {
+      await mirarAlcance(donde);
+      return;
+    }
+    await window.waitForTimeout(400);
+    const otraVez = new Set(await medir(dentroDe ?? null));
+    for (const flaca of flacas) if (otraVez.has(flaca)) cortas.set(donde + ' ' + flaca, true);
     await mirarAlcance(donde);
   };
   try {
@@ -322,6 +334,86 @@ async function main() {
       'el mezclador, los ajustes y la exportación se abren y caben en la pantalla',
       encima.mezclador && encima.ajustes && encima.exportacion,
       `mezclador ${encima.mezclador}, ajustes ${encima.ajustes}, exportación ${encima.exportacion}`,
+    );
+
+    /*
+      Y lo que cuelga de los tres puntos, que en el teléfono es casi todo el menú.
+
+      El botón del logo no existe aquí, así que guardar, abrir, el buscador de
+      órdenes, el mezclador y los ajustes de la aplicación viven todos detrás de
+      esos tres puntos. Un menú largo ya se fue una vez por debajo de la barra de
+      navegación del sistema con sus últimas opciones fuera de alcance, así que
+      se comprueba que cabe, y de paso se miden sus filas y las de lo que abre.
+    */
+    const detras = {};
+    await paso('los tres puntos', async () => {
+      await window.getByTestId('titlebar-more').click({ force: true, timeout: 20_000 });
+      await window.waitForTimeout(600);
+      detras.menu = await window.evaluate(() => {
+        const m = document.querySelector('[role="menu"]');
+        if (!m) return 'no se abre';
+        const c = m.getBoundingClientRect();
+        return c.bottom <= window.innerHeight + 1 && c.top >= -1 ? 'bien' : 'se sale por ' + Math.round(c.bottom - window.innerHeight) + 'px';
+      });
+      await medirAgarraderas('tres puntos', '[role="menu"]');
+      await window.keyboard.press('Escape');
+      await window.waitForTimeout(300);
+    });
+
+    await paso('buscador de órdenes', async () => {
+      await orden('commandPalette');
+      await window.waitForTimeout(700);
+      detras.buscador = await window.evaluate(() => {
+        const d = document.querySelector('[data-testid="command-palette"]');
+        if (!d) return 'no se abre';
+        const c = d.getBoundingClientRect();
+        return c.bottom <= window.innerHeight + 1 && c.right <= window.innerWidth + 1 ? 'bien' : 'no cabe';
+      });
+      await medirAgarraderas('buscador de órdenes', '[data-testid="command-palette"]');
+      // Y que lleve algo dentro, que es lo que no llevaba: el buscador se llena
+      // aplanando el modelo del menú de la aplicación, y en el teléfono ese canal
+      // no lo contestaba nadie, así que salía vacío. Aquí no se cuenta cuántas
+      // hay: se usa una.
+      detras.ordenes = await window.evaluate(
+        () => document.querySelectorAll('[data-testid^="palette-item-"]').length,
+      );
+      const mezclador = window.getByTestId('palette-item-mixer');
+      if (await mezclador.count()) {
+        await mezclador.click({ force: true, timeout: 10_000 });
+        await window.waitForTimeout(700);
+        detras.ordenAbre = await window.evaluate(() => Boolean(document.querySelector('[data-testid="mixer-panel"]')));
+        if (detras.ordenAbre) await orden('mixer');
+      }
+      await window.keyboard.press('Escape');
+      await window.waitForTimeout(300);
+    });
+
+    await paso('ajustes de la aplicación', async () => {
+      await orden('preferences');
+      // Un respiro largo, y medido: el diálogo entra con un muelle que lo escala,
+      // y a los 2 s un botón de 40 px todavía daba 38. A los 2,6 da 40.
+      await window.waitForTimeout(2600);
+      detras.preferencias = await window.evaluate(() => {
+        const d = document.querySelector('[data-testid="preferences-dialog"]');
+        if (!d) return 'no se abre';
+        const c = d.getBoundingClientRect();
+        return c.bottom <= window.innerHeight + 2 && c.top >= -2 ? 'bien' : 'se sale por ' + Math.round(c.bottom - window.innerHeight) + 'px';
+      });
+      await medirAgarraderas('ajustes de la aplicación', '[data-testid="preferences-dialog"]');
+      await window.keyboard.press('Escape');
+      await window.waitForTimeout(300);
+    });
+
+    check(
+      'los tres puntos, el buscador de órdenes y los ajustes caben en el teléfono',
+      [detras.menu, detras.buscador, detras.preferencias].every((v) => v === 'bien'),
+      ['menu', 'buscador', 'preferencias'].map((k) => k + ': ' + detras[k]).join('; '),
+    );
+
+    check(
+      'y el buscador tiene órdenes dentro, y la que se toca hace lo suyo',
+      (detras.ordenes ?? 0) >= 20 && detras.ordenAbre === true,
+      (detras.ordenes ?? 0) + ' órdenes; el mezclador se abre: ' + detras.ordenAbre,
     );
 
     /* 5. De lado, que es como se graba ----------------------------------------------------- */
