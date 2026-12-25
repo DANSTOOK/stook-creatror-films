@@ -1575,3 +1575,140 @@ con `dialog:allow-save` y `fs:allow-write-file` en las capacidades y ambos
 complementos registrados en `lib.rs`-, pero nada de eso se ha visto correr: el
 teléfono se descolgó del USB dos veces, las dos justo después de trabajo
 pesado de vídeo.
+
+## Un segundo sordo, un vídeo mudo y un mezclador que no estaba (24 dic 2026)
+
+Cuatro cosas de la Fase 3, todas encontradas midiendo y no mirando. El orden de
+abajo es el orden en que aparecieron, que es también el de lo que más duele.
+
+### El primer segundo después de abrir un proyecto no contestaba a nada
+
+Una sonda que recorría la aplicación entera a 390x844 se paraba siempre en el
+mismo sitio: tocaba la ficha «Medios» y no había selector de ficheros en el
+documento quince segundos después. La ficha no se había abierto. Lo que la sonda
+enseñó al preguntar por el botón:
+
+```
++0ms    {"alcanza":false,"encima":"html"}
++150ms  {"alcanza":false,"encima":"html"}
++300ms  {"alcanza":false,"encima":"html"}
++600ms  {"alcanza":false,"encima":"html"}
++1000ms {"alcanza":true,"encima":"svg < button[phone-tab-media] < nav[phone-tabs]"}
+```
+
+`elementFromPoint` contestando `html` quiere decir que **dentro de la página no
+hay nada que se pueda tocar**. Eso es lo que hace una transición de vista
+mientras dura: el navegador enseña una foto y la página de debajo no recibe
+nada. Y la ventana muerta no son los 480 ms de la animación (200 de salida, 280
+de entrada): la transición captura, ejecuta el cambio -que al abrir un proyecto
+es montar el editor entero dentro de `flushSync`- y sólo entonces anima.
+
+Con ratón eso sale gratis, y por eso llevaba ahí desde que existen las
+transiciones: la mano viaja, y cuando el dedo llega al botón hace rato que
+terminó. Un dedo no viaja. Ya está en el cristal, y toca en cuanto aparece la
+cosa.
+
+Con `(pointer: coarse)` se aplica el cambio sin transición, que es el mismo
+camino que ya tomaba «menos movimiento». Medido después: el botón contesta desde
++0 ms. La prueba de arranque reabre ahora el proyecto como un teléfono -pantalla
+de teléfono y toque emulado por CDP- y lo vigila; comprobado que **falla si se
+quita el arreglo**, que es lo único que hace útil a una prueba.
+
+### La línea de tiempo era de bloques de color liso
+
+`content:thumbs` y `content:peaks` -la tira de fotogramas y la onda- se pedían y
+se rechazaban. El interruptor que decidía si pedirlas era:
+
+```ts
+typeof window.filmora?.contentPeaks === 'function'
+```
+
+En el puente de Android eso contesta que sí **a todo**, porque es un Proxy. Así
+que se pedían las dos, se rechazaban las dos, y en el corte no había ni una
+imagen de lo que lleva dentro ni una onda que enseñe dónde habla alguien.
+
+Los dos canales están clasificados como *núcleo*, que quiere decir «esto se
+contesta dentro de la página». Ahora:
+
+- La tira la saca `src/renderer/media/pageClipContent.ts` con un `<video>`
+  oculto, buscando fotograma a fotograma -la única manera que da el navegador-,
+  uno cada dos segundos hasta 48, de 72 px de alto, en una cola de una sola fila
+  para que importar diez ficheros no abra diez vídeos a la vez.
+- La onda **no se toca**: donde no hay proceso principal ya la saca la
+  reproducción del mismo buffer que descomprime de todas formas
+  (`useAudioPlayback`, `peaksHere`, que mira este mismo interruptor). Medirla
+  aparte era descomprimir cada sonido dos veces.
+
+Y el vídeo de la prueba se genera ahora con una pista de sonido: uno mudo no
+tiene onda que dibujar, y la primera versión de la comprobación era un fallo
+inventado. Medido: 2 fotogramas de 128x72 y 2048 cubos de onda para un vídeo de
+3 s, sin una línea de ffmpeg.
+
+### Todo lo que se exportaba salía mudo
+
+El MP4 que sale de la página no traía pista de sonido ninguna. Y la mezcla se
+hacía entera -el diálogo decía «Rendering audio... 0:03 of 0:03»- antes de
+tirarse a la basura. El rastro, puesto a mano en `codificarSonido`:
+
+```
+entrada: encoder=function trozos=1 muestreo=48000 canales=2
+soporte=false
+```
+
+El codificador de AAC del sistema admite una lista corta y cerrada de calidades.
+El de Windows -Media Foundation, que es lo que WebCodecs usa allí- sólo acepta
+96, 128, 160 y 192 kbps a 48 kHz. Y `recommendedAudioBitrateKbps` pide **256**
+para estéreo. `isConfigSupported` contestaba que no, `codificarSonido` devolvía
+null, y el vídeo salía sin sonido sin decir una palabra.
+
+Ahora se pide primero lo que quiere el proyecto y, si no entra, se baja por una
+escalera: 192, 160, 128, 96. Un MediaCodec de Android admite más que el de
+Windows, así que esto no rebaja a nadie; sólo deja de rendirse en el primer
+«no». Y si de verdad no hay manera, se avisa, porque un vídeo mudo sin avisar es
+lo peor de los dos mundos.
+
+De paso: que no haya selector del sistema ya no se cuenta como avería. En un
+navegador -y en las pruebas- no hay Tauri debajo, y el aviso salía con el texto
+crudo de un `Error`, en español, dentro de una interfaz en inglés.
+
+### «Mezclador» se marcaba en el menú y no pasaba nada
+
+En la disposición de un panel el mezclador no se pintaba en ningún sitio: los
+dos sitios donde va acoplado están dentro de ramas que en el teléfono no se
+montan. El menú de los tres puntos lo ofrecía, se marcaba al tocarlo, y la
+pantalla se quedaba igual. Ahora ocupa el panel, con su botón de cerrar, y tocar
+cualquier ficha lo cierra y devuelve lo que había debajo.
+
+Y la ficha de voz tiraba un error a la página: pedía `ttsStatus` sin coger el
+rechazo, y en Android eso está apagado.
+
+### Catorce miembros fuera del reparto
+
+El generador del reparto (`tools/android-port/reparto-api.mjs`) sólo miraba la
+línea del nombre del miembro, y el preload parte en dos las firmas largas. Se
+quedaban fuera catorce, `projectsCreate`, `openProject`, `saveProjectAs`,
+`projectsOpenRecent` y `resolveExportTarget` entre ellos: el puente los daba por
+desconocidos y adivinaba su forma por el nombre. Ahora se mira hasta el
+siguiente miembro. 150 → 164.
+
+### Lo que hay ahora para probar el puerto sin el teléfono delante
+
+| Batería | Qué responde | Hoy |
+| --- | --- | --- |
+| `npm run test:android:ui` | arranca, importa, guarda, cierra, reabre, y nada se queda fuera del reparto | 22/22 |
+| `npm run test:android-export:ui` | exporta de verdad: saca el fichero del OPFS a disco y lo descodifica entero con ffmpeg | 9/9 |
+| `npm run test:android-recorrido:ui` | el viaje entero con un dedo, y qué canales ha rechazado el puente | 8/8 |
+
+El andamio común está en `tests/ui/android-webview.mjs`: servir el empaquetado
+por HTTP y abrirlo en una ventana sin preload, con el dedo emulado.
+
+Lo que la de exportación mide, que es lo que se preguntaba desde el principio:
+un MP4 de 3,6 MB, `h264 1920x1080` con sus 90 fotogramas leídos uno a uno, `aac`
+estéreo a 48 kHz, 2,98 s de los 3 pedidos. Que el diálogo diga «listo» no prueba
+nada; esto sí.
+
+**Lo que sigue sin demostrarse.** Nada de esto se ha visto en el teléfono: el
+aparato lleva descolgado del USB desde el 22. Lo que queda por ver allí es el
+selector del sistema (SAF) poniendo el fichero donde se elija, y cuánto tarda
+una exportación de verdad en un MediaCodec en vez de en el Chromium de este
+ordenador.

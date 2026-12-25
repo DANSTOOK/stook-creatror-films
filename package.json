@@ -97,7 +97,10 @@
     "dist:dir": "npm run build && node ./node_modules/electron-builder/cli.js --dir",
     "release": "node ./scripts/release.mjs",
     "rollback": "node ./scripts/rollback.mjs",
-    "build:android": "vite build --config vite.config.android.ts"
+    "build:android": "vite build --config vite.config.android.ts",
+    "test:android:ui": "node ./tests/ui/android-arranque.mjs",
+    "test:android-export:ui": "node ./tests/ui/android-exportacion.mjs",
+    "test:android-recorrido:ui": "node ./tests/ui/android-recorrido.mjs"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
