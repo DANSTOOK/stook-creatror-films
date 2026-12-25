@@ -1712,3 +1712,52 @@ aparato lleva descolgado del USB desde el 22. Lo que queda por ver allí es el
 selector del sistema (SAF) poniendo el fichero donde se elija, y cuánto tarda
 una exportación de verdad en un MediaCodec en vez de en el Chromium de este
 ordenador.
+
+## Tres bibliotecas que no existían, y un buscador vacío (24 dic 2026, de noche)
+
+Cuatro hallazgos más, todos del recorrido, y todos de la misma familia: cosas
+que estaban en el código y no llegaban al dedo.
+
+**Tres de las once bibliotecas.** El carril de la biblioteca es un `tablist`
+vertical. Una regla de puntero grueso escrita para las filas de fichas
+horizontales -para que el inspector pueda deslizar sus seis pestañas en vez de
+cortar «Info» por la mitad- se aplicaba a todos los `tablist`, y a éste le
+cambiaba el desplazamiento por el contrario. Medido a 390x844: el carril mide
+339 px con 523 de fichas, computado `overflow: auto hidden`, y `e.scrollTop =
+300` lo movía a 184. Es decir: se desplazaba por código y no con el dedo. Voz,
+subtítulos y animación quedaban detrás del borde sin forma de llegar a ellas.
+
+**El buscador de órdenes, vacío.** Se llena aplanando el modelo del menú de la
+aplicación. Ese canal está clasificado como núcleo -se contesta en la página- y
+no lo contestaba nadie, así que en el teléfono, donde no hay barra de menú ni
+botón del logo, no había forma de llegar a lo que no estuviera en los tres
+puntos o en una de las tres fichas. Ahora lo contesta `src/android/menu.ts` con
+29 órdenes, y `appMenuInvoke` las reparte por donde ya se reparten las de los
+botones de la página: sin esa segunda mitad el buscador salía lleno y el
+mezclador no se abría al tocarlo.
+
+**Dos promesas más sin coger.** `captionsStatus` y `mattesStatus`, por lo mismo
+que `ttsStatus`: el puente es un Proxy, así que `if (!api?.loQueSea)` allí no
+filtra nada y el rechazo acababa de error en la página al abrir esas fichas.
+
+**Pantalla completa del visor.** La orden estaba en el menú y no hacía nada: el
+código pedía al proceso principal que la ventana creciera y el aviso se perdía en
+el puente, porque un `send` sin nadie detrás no se queja. Ahora, sin proceso
+principal, usa el pantalla completa del navegador - el mismo camino que ya usaba
+el visor cuando vive en una ventana aparte.
+
+### Lo que aprendió la propia prueba
+
+La primera versión de la comprobación de desbordes buscaba lo que se sale por
+los lados, y resultó no poder fallar nunca: el armazón recorta, así que un
+intruso de 600 px metido a propósito no asomó ni un píxel. Lo que de verdad
+falla en un teléfono es lo contrario -lo recortado que no se puede traer- y
+nada más cambiarla salieron las tres bibliotecas.
+
+Y midiendo agarraderas hay que esperar a que se pare: los diálogos entran con un
+muelle que los escala, y a los 2 s un botón de 40 px todavía medía 38. La
+medición se hace ahora dos veces y sólo cuenta lo que sigue corto en las dos.
+
+| Batería | Qué responde | Hoy |
+| --- | --- | --- |
+| `npm run test:android-recorrido:ui` | el viaje entero con un dedo, lo que no se alcanza, y qué canales ha rechazado el puente | 14/14 |

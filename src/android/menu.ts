@@ -98,6 +98,29 @@ export function menuEnLaPagina(): Record<string, unknown> {
 
       Es un aviso de ida (`send`), como en el preload: no devuelve nada.
     */
+    /*
+      Cortar, copiar y pegar mientras se escribe en un campo.
+
+      El pintor reparte estas tres por dos caminos: si hay un campo con el foco
+      se las pasa al proceso principal, que es quien sabe hablar con el campo de
+      texto; si no, son los cortes de la línea de tiempo. El segundo camino ya
+      funcionaba aquí y el primero se perdía en silencio.
+
+      `execCommand` está desaconsejado y aun así es lo que hay: el portapapeles
+      moderno es asíncrono y pide permiso, y pegar desde él no se puede meter en
+      el sitio del cursor sin reescribir el campo. En un teléfono esto es además
+      el camino de repuesto: el menú del propio Android, el que sale al mantener
+      el dedo sobre el texto, sigue siendo el que se usa de verdad.
+    */
+    editText: (operacion: unknown): void => {
+      if (operacion !== 'cut' && operacion !== 'copy' && operacion !== 'paste') return;
+      try {
+        document.execCommand(operacion);
+      } catch {
+        /* Sin portapapeles: el menú del sistema sigue estando. */
+      }
+    },
+
     appMenuInvoke: (id: unknown): void => {
       if (typeof id === 'string') invokeMenuCommand(id as Parameters<typeof invokeMenuCommand>[0]);
     },

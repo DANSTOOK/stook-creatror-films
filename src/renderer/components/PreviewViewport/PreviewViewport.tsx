@@ -127,7 +127,12 @@ export function PreviewViewport(): JSX.Element {
   // monitor, and the editor stays where it is.
   useEffect(() => {
     const view = sectionRef.current?.ownerDocument.defaultView ?? window;
-    if (view !== window) {
+    // Y en Android, lo mismo que en la ventana aparte: ahí no hay proceso
+    // principal al que pedirle que la ventana crezca, pero el pantalla completa
+    // del navegador es justo lo que hace falta. Sin esto la orden existía -está
+    // en el menú y en el buscador de órdenes- y no pasaba nada: el aviso salía
+    // del puente y se perdía, porque un `send` sin nadie detrás no se queja.
+    if (view !== window || !hasNativeBridge()) {
       const page = view.document;
       if (fullscreen && !page.fullscreenElement) void page.documentElement.requestFullscreen().catch(() => undefined);
       if (!fullscreen && page.fullscreenElement) void page.exitFullscreen().catch(() => undefined);
@@ -138,7 +143,6 @@ export function PreviewViewport(): JSX.Element {
       page.addEventListener('fullscreenchange', left);
       return () => page.removeEventListener('fullscreenchange', left);
     }
-    if (!hasNativeBridge()) return undefined;
     window.filmora.setWindowFullScreen(fullscreen);
     return undefined;
   }, [fullscreen, setUi]);
