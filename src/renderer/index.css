@@ -971,8 +971,75 @@
       min-width: var(--control-h);
     }
 
-    .media-zoom input[type='range'] {
+    /*
+      Y toda barra deslizante, no sólo la de la biblioteca.
+
+      Medidas en el recorrido del teléfono: el nivel y el panorama de cada
+      pista del mezclador a 15 px, el movimiento de los fondos a 14, el zoom de
+      la línea de tiempo a 16. Una barra de 15 px es un objetivo de cuatro
+      milímetros, y lo que se hace con ella es arrastrarla. Lo que crece es el
+      sitio que contesta al pulgar; lo dibujado se queda como está, centrado.
+    */
+    input[type='range'] {
       min-height: var(--control-h);
+    }
+
+    /*
+      Los sonidos de la biblioteca: cada uno es una fila de 20 px con un botón
+      de escucha de 24 al lado. Son cuarenta y tantos sonidos, así que era la
+      mitad de las agarraderas cortas de toda la aplicación contadas de una vez.
+      La fila crece a la medida densa -son muchas, y 44 cada una dejaría tres en
+      pantalla- y el botón redondo crece a lo ancho también, que si no sale un
+      óvalo.
+    */
+    [data-testid^='library-sound-'] {
+      min-height: var(--control-h-dense);
+    }
+
+    [data-testid^='library-sound-play-'] {
+      min-width: var(--control-h-dense);
+    }
+
+    /*
+      Y el buscador de cada biblioteca, que es lo primero que se toca al abrirla:
+      pegatinas, fondos, marcos, sonidos y las fotos de verdad, todos a 27-28 px.
+    */
+    input[type='search'],
+    [data-testid='photo-query'] {
+      min-height: var(--control-h);
+    }
+
+    /*
+      Una casilla se toca por su fila, no por el cuadrito.
+
+      El cuadrito que dibuja el navegador mide 13 px y crecerlo mucho lo
+      convierte en una caja enorme al lado de su texto; lo que de verdad
+      enciende una casilla es tocar su etiqueta, que es lo que hace cualquiera.
+      Así que la fila entera sube al suelo del dedo y el cuadrito crece sólo lo
+      justo para verse (Material dibuja 18 px dentro de un objetivo de 48).
+
+      Medidas en el recorrido: la casilla de fondos en movimiento a 14 px y la
+      de «buscar fotos de verdad» a 15.
+    */
+    label:has(> input[type='checkbox']),
+    label:has(> input[type='radio']) {
+      min-height: var(--control-h);
+    }
+
+    input[type='checkbox']:not([role='switch']),
+    input[type='radio'] {
+      min-width: 18px;
+      min-height: 18px;
+    }
+
+    /*
+      Los números del mezclador -el nivel y el panorama que se escriben a mano
+      debajo de cada fader- a 15 px. No llevan la clase `numeric-input`, que es
+      la que tiene suelo, porque ahí el campo va sin caja y sin fondo.
+    */
+    [data-testid^='track-level-'],
+    [data-testid^='track-pan-'] {
+      min-height: var(--control-h-dense);
     }
 
     /*

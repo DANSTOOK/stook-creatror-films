@@ -46,6 +46,47 @@ async function main() {
     await window.waitForTimeout(250);
   };
 
+  /*
+    Lo que mide un dedo: 40 px.
+
+    El suelo de la aplicación es 44 px con puntero grueso (`h-control`) y 40 el
+    denso (`h-control-dense`); por debajo de 40 no se acierta. Esto lo mide en
+    cada parada del recorrido, porque medirlo en una sola pantalla fue
+    exactamente lo que dejó pasar las cuatro agarraderas cortas del diálogo de
+    exportación.
+
+    Se miden sólo las que se ven: lo de tamaño cero está plegado o es el
+    `<input type=file>` escondido, y una agarradera que no está en pantalla no
+    la falla nadie.
+  */
+  const cortas = new Map();
+  const medirAgarraderas = async (donde, dentroDe) => {
+    const flacas = await window.evaluate((selector) => {
+      const raiz = selector ? document.querySelector(selector) : document.body;
+      if (!raiz) return [];
+      const salida = [];
+      const sitios = raiz.querySelectorAll(
+        'button, select, summary, [role="radio"], [role="tab"], [role="switch"], [role="option"], input:not([type="file"]):not([type="hidden"])',
+      );
+      for (const e of sitios) {
+        if (e.closest('[aria-hidden="true"]')) continue;
+        // El nombre de una pista se dejó en 32 px a propósito: la fila mide 96 y
+        // la comparte con el ojo, el altavoz y el candado, que son el suelo ahí.
+        if (e.matches('.track-head-name, [data-testid^="track-name"]')) continue;
+        // Una casilla o un interruptor se encienden tocando su etiqueta, que es
+        // lo que hace cualquiera: el objetivo es la fila, no el cuadrito.
+        const caja = e.matches('input[type="checkbox"], input[type="radio"]') ? e.closest('label') ?? e : e;
+        const c = caja.getBoundingClientRect();
+        if (c.width < 1 || c.height < 1) continue;
+        const alto = Math.round(c.height);
+        if (alto >= 40) continue;
+        const nombre = e.dataset?.testid ?? e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 18) ?? e.tagName.toLowerCase();
+        salida.push(nombre + ':' + alto);
+      }
+      return salida;
+    }, dentroDe ?? null);
+    for (const flaca of flacas) cortas.set(donde + ' ' + flaca, true);
+  };
   try {
     const video = join(trabajo, 'fuente.mp4');
     if (!existsSync(video)) {
@@ -71,6 +112,7 @@ async function main() {
     for (const ficha of ['media', 'inspector', 'timeline']) {
       await paso(`ficha ${ficha}`, async () => {
         await window.getByTestId(`phone-tab-${ficha}`).click({ force: true, timeout: 20_000 });
+        await medirAgarraderas('ficha ' + ficha, '[data-testid="phone-panel"]');
         paneles[ficha] = await window.evaluate(
           (f) => ({
             elegida: document.querySelector(`[data-testid="phone-tab-${f}"]`)?.getAttribute('aria-selected') === 'true',
@@ -114,6 +156,7 @@ async function main() {
             botones: panel.querySelectorAll('button, [role="button"], [role="option"]').length,
           };
         });
+        await medirAgarraderas('biblioteca ' + ficha, '[data-testid="phone-panel"]');
         // Una ficha que abre un panel sin una palabra ni un botón está muerta.
         if (dentro.texto < 10 && dentro.botones === 0) vacias.push(`${ficha}(${dentro.alto}px)`);
       });
@@ -130,12 +173,14 @@ async function main() {
       await orden('mixer');
       await window.waitForTimeout(600);
       encima.mezclador = await window.evaluate(() => Boolean(document.querySelector('[data-testid="mixer-panel"], [data-testid="mixer"]')));
+      await medirAgarraderas('mezclador', '[data-testid="mixer-panel"]');
       await orden('mixer');
     });
     await paso('ajustes de proyecto', async () => {
       await orden('projectSettings');
       await window.waitForTimeout(600);
       encima.ajustes = await window.evaluate(() => Boolean(document.querySelector('[role="dialog"]')));
+      await medirAgarraderas('ajustes', '[role="dialog"]');
       await window.keyboard.press('Escape');
     });
     await paso('exportación', async () => {
@@ -198,6 +243,13 @@ async function main() {
       await orden('home');
       await window.waitForTimeout(800);
     });
+
+    if (process.env.AGARRADERAS) console.log([...cortas.keys()].join('\n'));
+    check(
+      'ninguna agarradera del teléfono baja de 40 px, en ninguna parada',
+      cortas.size === 0,
+      cortas.size ? [...cortas.keys()].slice(0, 8).join(', ') + (cortas.size > 8 ? ' (y ' + (cortas.size - 8) + ' más)' : '') : 'todas de 40 px o más',
+    );
 
     check('ningún paso del recorrido se tropieza', tropiezos.length === 0, tropiezos.slice(0, 3).join(' | '));
 

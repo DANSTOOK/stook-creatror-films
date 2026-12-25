@@ -102,7 +102,7 @@ export function AnimationPanel(): JSX.Element {
             type="button"
             data-testid="animation-add"
             onClick={makeOne}
-            className="flex items-center gap-1.5 rounded-control bg-cyan-500/20 px-3 py-2 text-xs text-cyan-100 ring-1 ring-cyan-400/40 hover:bg-cyan-500/30"
+            className="h-control flex items-center gap-1.5 rounded-control bg-cyan-500/20 px-3 py-2 text-xs text-cyan-100 ring-1 ring-cyan-400/40 hover:bg-cyan-500/30"
           >
             <Plus size={14} />
             {t('animation.add')}

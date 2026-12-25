@@ -92,7 +92,7 @@ export function PhotoBackgrounds(): JSX.Element {
           data-testid="photo-search"
           disabled={busy || query.trim().length === 0}
           onClick={() => void go()}
-          className="flex items-center gap-1 rounded-control bg-white/5 px-2 py-1.5 text-2xs text-slate-300 ring-1 ring-white/10 hover:bg-white/10 disabled:opacity-40"
+          className="h-control flex items-center gap-1 rounded-control bg-white/5 px-2 py-1.5 text-2xs text-slate-300 ring-1 ring-white/10 hover:bg-white/10 disabled:opacity-40"
         >
           {busy ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
           {t('photos.search')}
