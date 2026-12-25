@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { abrirWebView, marcador } from './android-webview.mjs';
+import { abrirWebView, marcador, sondasDeDedo } from './android-webview.mjs';
 
 /**
  * El viaje entero con un dedo: `node tests/ui/android-recorrido.mjs`
@@ -46,103 +46,9 @@ async function main() {
     await window.waitForTimeout(250);
   };
 
-  /*
-    Lo que mide un dedo: 40 px.
-
-    El suelo de la aplicación es 44 px con puntero grueso (`h-control`) y 40 el
-    denso (`h-control-dense`); por debajo de 40 no se acierta. Esto lo mide en
-    cada parada del recorrido, porque medirlo en una sola pantalla fue
-    exactamente lo que dejó pasar las cuatro agarraderas cortas del diálogo de
-    exportación.
-
-    Se miden sólo las que se ven: lo de tamaño cero está plegado o es el
-    `<input type=file>` escondido, y una agarradera que no está en pantalla no
-    la falla nadie.
-  */
-  /*
-    Contenido que no se puede alcanzar.
-
-    El fallo de una pantalla de teléfono no es que algo se salga -el armazón de
-    la aplicación lleva `overflow: hidden` y lo recorta todo, comprobado con un
-    intruso de 600 px que no asomó ni un píxel-, es que lo recortado no se pueda
-    traer. Fue literalmente lo que se dijo de la pantalla de inicio: «para
-    cambiar el idioma en este modo aparece hasta abajo y no se puede mover».
-
-    Así que se busca lo contrario: cajas altas con contenido por debajo del
-    borde y `overflow-y` en `hidden`, que es contenido que no existe para quien
-    la usa. `scrollHeight > clientHeight` sigue siendo cierto bajo `hidden` -eso
-    ya engañó antes-, así que hay que mirar el estilo calculado y no el tamaño.
-
-    Sólo cajas de más de 80 px y con más de 24 escondidos: una fila de texto
-    recortada con puntos suspensivos también desborda, y ésa está bien.
-  */
-  const inalcanzable = new Map();
-  const mirarAlcance = async (donde) => {
-    const presos = await window.evaluate(() => {
-      const salida = [];
-      for (const e of document.querySelectorAll('body *')) {
-        const caja = e.getBoundingClientRect();
-        if (caja.height < 80) continue;
-        const escondido = e.scrollHeight - e.clientHeight;
-        if (escondido <= 24) continue;
-        const estilo = getComputedStyle(e);
-        if (!/hidden|clip/.test(estilo.overflowY)) continue;
-        // Lo que importa es que haya algo que tocar ahí abajo.
-        const sitios = e.querySelectorAll('button, input, select, summary, a[href], [role="tab"], [role="radio"], [role="option"]');
-        let perdidos = 0;
-        for (const s of sitios) {
-          const c = s.getBoundingClientRect();
-          if (c.height > 0 && c.top > caja.bottom - 2) perdidos += 1;
-        }
-        if (perdidos === 0) continue;
-        const nombre = e.dataset?.testid ?? (typeof e.className === 'string' ? e.className.split(' ')[0] : '') ?? e.tagName;
-        salida.push(String(nombre || e.tagName).slice(0, 28) + ': ' + perdidos + ' sin alcance, ' + escondido + 'px escondidos');
-      }
-      return salida;
-    });
-    for (const preso of presos) inalcanzable.set(donde + ' ' + preso, true);
-  };
-  const cortas = new Map();
-  const medir = (selector) =>
-    window.evaluate((sel) => {
-      const raiz = sel ? document.querySelector(sel) : document.body;
-      if (!raiz) return [];
-      const salida = [];
-      const sitios = raiz.querySelectorAll(
-        'button, select, summary, [role="radio"], [role="tab"], [role="switch"], [role="option"], input:not([type="file"]):not([type="hidden"])',
-      );
-      for (const e of sitios) {
-        if (e.closest('[aria-hidden="true"]')) continue;
-        // El nombre de una pista se dejó en 32 px a propósito: la fila mide 96 y
-        // la comparte con el ojo, el altavoz y el candado, que son el suelo ahí.
-        if (e.matches('.track-head-name, [data-testid^="track-name"]')) continue;
-        // Una casilla o un interruptor se encienden tocando su etiqueta, que es
-        // lo que hace cualquiera: el objetivo es la fila, no el cuadrito.
-        const caja = e.matches('input[type="checkbox"], input[type="radio"]') ? e.closest('label') ?? e : e;
-        const c = caja.getBoundingClientRect();
-        if (c.width < 1 || c.height < 1) continue;
-        const alto = Math.round(c.height);
-        if (alto >= 40) continue;
-        const nombre = e.dataset?.testid ?? e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 18) ?? e.tagName.toLowerCase();
-        salida.push(nombre + ':' + alto);
-      }
-      return salida;
-    }, selector);
-
-  const medirAgarraderas = async (donde, dentroDe) => {
-    const flacas = await medir(dentroDe ?? null);
-    // Dos veces, con un respiro: las cosas entran con un muelle que las escala,
-    // y medido a media entrada un botón de 40 px da 38. Sólo cuenta lo que sigue
-    // corto cuando ya se ha parado.
-    if (flacas.length === 0) {
-      await mirarAlcance(donde);
-      return;
-    }
-    await window.waitForTimeout(400);
-    const otraVez = new Set(await medir(dentroDe ?? null));
-    for (const flaca of flacas) if (otraVez.has(flaca)) cortas.set(donde + ' ' + flaca, true);
-    await mirarAlcance(donde);
-  };
+  // Las dos barridas de cada parada: lo que no acierta un dedo y lo que no se
+  // puede alcanzar. Están en el andamio porque la tableta hace las mismas.
+  const { medirAgarraderas, cortas, inalcanzable } = sondasDeDedo(window);
   try {
     const video = join(trabajo, 'fuente.mp4');
     if (!existsSync(video)) {
@@ -265,6 +171,69 @@ async function main() {
       sistema, con sus últimas opciones fuera de alcance. Las dos se miden: los
       mandos por el barrido, y que quepa, aquí mismo.
     */
+    /*
+      Mover un corte arrastrándolo con el dedo.
+
+      Es la edición misma: en un teléfono no hay otra forma de mover un corte de
+      sitio. El lienzo escucha eventos de puntero, que cubren el dedo, pero eso
+      es lo que dice el código y no lo que se ha visto: aquí se arrastra de
+      verdad -touchStart, varios touchMove y touchEnd, que es lo que manda una
+      pantalla- y se mira el proyecto, no los píxeles. Si el corte no se ha
+      movido, no se ha movido.
+    */
+    const arrastre = {};
+    await paso('arrastrar un corte con el dedo', async () => {
+      await window.getByTestId('phone-tab-timeline').click({ force: true, timeout: 20_000 });
+      // Quieta: la fila del corte bajó 68 px entre una medida y la siguiente, y el
+      // dedo caía en el vacío, donde un arrastre desliza la vista y no el corte.
+      await window.waitForTimeout(2500);
+      const antes = await window.evaluate(() => {
+        const estado = window.__scfStore.getState();
+        const corte = Object.values(estado.project.clips)[0];
+        const fila = window.__scfTimelineRow(corte.trackId);
+        const lienzo = document.querySelector('[data-testid="timeline-canvas"]').getBoundingClientRect();
+        return {
+          id: corte.id,
+          desde: corte.startFrame,
+          porFotograma: estado.ui.pixelsPerFrame,
+          x: Math.round(lienzo.x + (corte.startFrame + corte.durationFrames / 2) * estado.ui.pixelsPerFrame - estado.ui.scrollLeftPx),
+          y: Math.round(lienzo.top + fila.top + fila.height / 2),
+        };
+      });
+      /*
+        90 px a la derecha en seis pasos, y los seis **sin esperar a cada uno**.
+
+        Esto costó una hora. Esperando el envío de cada evento, medido dentro de
+        la página, cada uno tardaba tres segundos en llegar: el primer movimiento
+        caía a los 3 s del toque, el menú del dedo quieto se abría a los 0,5 s, y
+        todos los movimientos llegaban después con el arrastre ya cancelado. El
+        corte no se movía, y parecía un fallo del editor. Encolando los envíos y
+        esperándolos juntos, el navegador los junta en uno y el arrastre es un
+        arrastre: el corte se mueve y el menú no se abre.
+      */
+      const cdp = await window.context().newCDPSession(window);
+      const envios = [cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: antes.x, y: antes.y, id: 1 }] })];
+      for (let i = 1; i <= 6; i += 1) {
+        envios.push(cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: antes.x + i * 15, y: antes.y, id: 1 }] }));
+      }
+      envios.push(cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }));
+      await Promise.all(envios);
+      await window.waitForTimeout(700);
+      const despues = await window.evaluate((id) => window.__scfStore.getState().project.clips[id]?.startFrame ?? null, antes.id);
+      arrastre.desde = antes.desde;
+      arrastre.hasta = despues;
+      // 90 px a la derecha son 90 / pixelsPerFrame fotogramas; con que se haya
+      // movido más de un tercio de eso ya se ha arrastrado de verdad y no es un
+      // ajuste a la rejilla.
+      arrastre.esperado = Math.round(90 / Math.max(antes.porFotograma, 0.0001) / 3);
+    });
+
+    check(
+      'un corte se arrastra de sitio con el dedo, y el proyecto lo nota',
+      arrastre.hasta !== null && arrastre.hasta - arrastre.desde >= arrastre.esperado,
+      `del fotograma ${arrastre.desde} al ${arrastre.hasta} (al menos ${arrastre.esperado} esperados)`,
+    );
+
     const menu = {};
     await paso('menú del corte', async () => {
       await window.getByTestId('phone-tab-timeline').click({ force: true, timeout: 20_000 });

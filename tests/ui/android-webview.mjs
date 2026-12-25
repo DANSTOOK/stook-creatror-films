@@ -142,3 +142,154 @@ export function marcador() {
     },
   };
 }
+
+/**
+ * Las dos barridas que se le hacen a cada parada de un recorrido: lo que no
+ * acierta un dedo y lo que no se puede alcanzar.
+ *
+ * Viven aquí porque las usan dos baterías -el teléfono y la tableta- y porque
+ * cada una de las dos nació de algo que se dijo del aparato de verdad; tener
+ * dos copias de eso es tener una que se queda atrás.
+ *
+ * Devuelve los dos sacos sin tocar: cada batería decide cuándo los mira y con
+ * qué los compara.
+ */
+export function sondasDeDedo(window) {
+  // Con AGARRADERAS=1 cada agarradera corta se apunta con el porqué.
+  const detalle = Boolean(process.env.AGARRADERAS);
+  /*
+    Lo que mide un dedo: 40 px.
+
+    El suelo de la aplicación es 44 px con puntero grueso (`h-control`) y 40 el
+    denso (`h-control-dense`); por debajo de 40 no se acierta. Esto lo mide en
+    cada parada del recorrido, porque medirlo en una sola pantalla fue
+    exactamente lo que dejó pasar las cuatro agarraderas cortas del diálogo de
+    exportación.
+
+    Se miden sólo las que se ven: lo de tamaño cero está plegado o es el
+    `<input type=file>` escondido, y una agarradera que no está en pantalla no
+    la falla nadie.
+  */
+  /*
+    Contenido que no se puede alcanzar.
+
+    El fallo de una pantalla de teléfono no es que algo se salga -el armazón de
+    la aplicación lleva `overflow: hidden` y lo recorta todo, comprobado con un
+    intruso de 600 px que no asomó ni un píxel-, es que lo recortado no se pueda
+    traer. Fue literalmente lo que se dijo de la pantalla de inicio: «para
+    cambiar el idioma en este modo aparece hasta abajo y no se puede mover».
+
+    Así que se busca lo contrario: cajas altas con contenido por debajo del
+    borde y `overflow-y` en `hidden`, que es contenido que no existe para quien
+    la usa. `scrollHeight > clientHeight` sigue siendo cierto bajo `hidden` -eso
+    ya engañó antes-, así que hay que mirar el estilo calculado y no el tamaño.
+
+    Sólo cajas de más de 80 px y con más de 24 escondidos: una fila de texto
+    recortada con puntos suspensivos también desborda, y ésa está bien.
+  */
+  const inalcanzable = new Map();
+  const mirarAlcance = async (donde) => {
+    const presos = await window.evaluate(() => {
+      const salida = [];
+      for (const e of document.querySelectorAll('body *')) {
+        const caja = e.getBoundingClientRect();
+        if (caja.height < 80) continue;
+        const escondido = e.scrollHeight - e.clientHeight;
+        if (escondido <= 24) continue;
+        const estilo = getComputedStyle(e);
+        if (!/hidden|clip/.test(estilo.overflowY)) continue;
+        // Lo que importa es que haya algo que tocar ahí abajo.
+        const sitios = e.querySelectorAll('button, input, select, summary, a[href], [role="tab"], [role="radio"], [role="option"]');
+        let perdidos = 0;
+        for (const s of sitios) {
+          const c = s.getBoundingClientRect();
+          if (c.height > 0 && c.top > caja.bottom - 2) perdidos += 1;
+        }
+        if (perdidos === 0) continue;
+        const nombre = e.dataset?.testid ?? (typeof e.className === 'string' ? e.className.split(' ')[0] : '') ?? e.tagName;
+        salida.push(String(nombre || e.tagName).slice(0, 28) + ': ' + perdidos + ' sin alcance, ' + escondido + 'px escondidos');
+      }
+      return salida;
+    });
+    for (const preso of presos) inalcanzable.set(donde + ' ' + preso, true);
+  };
+  const cortas = new Map();
+  const medir = (selector) =>
+    window.evaluate(([sel, conDetalle]) => {
+      const raiz = sel ? document.querySelector(sel) : document.body;
+      if (!raiz) return [];
+      const salida = [];
+      const sitios = raiz.querySelectorAll(
+        'button, select, summary, [role="radio"], [role="tab"], [role="switch"], [role="option"], input:not([type="file"]):not([type="hidden"])',
+      );
+      for (const e of sitios) {
+        if (e.closest('[aria-hidden="true"]')) continue;
+        // El nombre de una pista se dejó en 32 px a propósito: la fila mide 96 y
+        // la comparte con el ojo, el altavoz y el candado, que son el suelo ahí.
+        if (e.matches('.track-head-name, [data-testid^="track-name"]')) continue;
+        // Una casilla o un interruptor se encienden tocando su etiqueta, que es
+        // lo que hace cualquiera: el objetivo es la fila, no el cuadrito.
+        const caja = e.matches('input[type="checkbox"], input[type="radio"]') ? e.closest('label') ?? e : e;
+        const c = caja.getBoundingClientRect();
+        if (c.width < 1 || c.height < 1) continue;
+        // La altura de la maquetación, no la de la pantalla: lo que se mide es si
+        // el mando tiene el tamaño que acierta un dedo, y un muelle de entrada o
+        // de salida lo escala un momento -la X de un aviso, de 40 px, medía 38
+        // debajo de un `matrix(0.96)` que dura lo que dura la animación-. Lo que
+        // se ve en pantalla lo decide `getBoundingClientRect`; lo que mide el
+        // mando, `offsetHeight`.
+        const alto = caja.offsetHeight || Math.round(c.height);
+        if (alto >= 40) continue;
+        const nombre = e.dataset?.testid ?? e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 18) ?? e.tagName.toLowerCase();
+        // Con AGARRADERAS=1 se apunta además por qué es corta, que es lo que
+        // hace falta para arreglarla: lo que dice su estilo y si algo la escala.
+        if (conDetalle) {
+          const s = getComputedStyle(caja);
+          let escala = 'ninguna';
+          for (let n = caja; n; n = n.parentElement) {
+            const tr = getComputedStyle(n).transform;
+            if (tr && tr !== 'none') { escala = String(n.className).slice(0, 20) + ' ' + tr; break; }
+          }
+          salida.push(nombre + ':' + alto + ' {alto:' + s.height + ' min:' + s.minHeight + ' caja:' + s.boxSizing + ' escala:' + escala + '}');
+          continue;
+        }
+        salida.push(nombre + ':' + alto);
+      }
+      return salida;
+    }, [selector, detalle]);
+
+  /*
+    Hasta que se pare, y no antes.
+
+    Todo lo que aparece -un diálogo, un aviso, un panel- entra con un muelle que
+    lo escala, y una caja de 40 px medida a media entrada da 38. Pasó dos veces:
+    con los dos botones del diagnóstico, que a los 2 s todavía daban 38 y a los
+    2,6 daban 40, y con la X de un aviso. Medir dos veces seguidas no bastaba,
+    porque un muelle lento da 38 las dos.
+
+    Así que lo que sale corto se vuelve a medir hasta que repita la misma altura
+    dos veces -ya quieto- o se acabe el plazo, y sólo entonces se apunta. Lo que
+    está quieto desde el principio no espera nada: el caso normal es una medición
+    y se acabó.
+  */
+  const medirAgarraderas = async (donde, dentroDe) => {
+    let flacas = await medir(dentroDe ?? null);
+    if (flacas.length === 0) {
+      await mirarAlcance(donde);
+      return;
+    }
+    let anterior = new Map(flacas.map((f) => [f.split(':')[0], f]));
+    for (let intento = 0; intento < 5; intento += 1) {
+      await window.waitForTimeout(700);
+      const ahora = new Map((await medir(dentroDe ?? null)).map((f) => [f.split(':')[0], f]));
+      // Quieto: los mismos nombres con las mismas alturas que la vez anterior.
+      const quieto = ahora.size === anterior.size && [...ahora].every(([n, v]) => anterior.get(n) === v);
+      anterior = ahora;
+      if (quieto) break;
+    }
+    for (const flaca of anterior.values()) cortas.set(donde + ' ' + flaca, true);
+    await mirarAlcance(donde);
+  };
+
+  return { medirAgarraderas, cortas, inalcanzable };
+}
