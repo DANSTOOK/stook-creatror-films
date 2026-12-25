@@ -787,7 +787,16 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
    */
   const [gifWidth, setGifWidth] = useState(480);
   const [gifFps, setGifFps] = useState(15);
-  const [audioKind, setAudioKind] = useState<'mp3' | 'wav'>('mp3');
+  /*
+    Qué formatos de sonido hay, que no son los mismos en todas partes.
+
+    En un navegador no existe ningún codificador de MP3 - `AudioEncoder` no lo
+    ofrece -, así que donde no hay proceso principal se ofrece M4A, que es con
+    lo que el propio aparato comprime y ocupa lo mismo. Antes se ofrecía MP3
+    igualmente: un botón de 44 px cuyo único final posible era un error.
+  */
+  const audioKinds = hasNativeBridge() ? (['mp3', 'wav'] as const) : (['m4a', 'wav'] as const);
+  const [audioKind, setAudioKind] = useState<'mp3' | 'wav' | 'm4a'>(audioKinds[0]);
   const exportGif = async (): Promise<void> => {
     if (!folder) {
       setMessage(t('export.chooseFolderFirst'));
@@ -839,7 +848,7 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
         playable: true,
         videoSeconds: (dialogSettings.endFrame - dialogSettings.startFrame) / fps,
         renderSeconds: (performance.now() - startedAt) / 1000,
-        encoder: audioKind === 'mp3' ? 'MP3 192 kbps' : 'WAV 16-bit',
+        encoder: audioKind === 'wav' ? 'WAV 16-bit' : audioKind === 'mp3' ? 'MP3 192 kbps' : 'M4A · AAC 192 kbps',
         fps,
       });
       setMessage(null);
@@ -1612,8 +1621,15 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                     </select>
                   </label>
                 </div>
-                <p className="text-2xs leading-relaxed text-slate-400">{t('export.gifHint')}</p>
-                <button type="button" data-testid="export-gif" className="tool-button h-control w-full justify-center border border-panel-600" disabled={running || !folder} onClick={() => void exportGif()}>
+                {/*
+                    El GIF necesita decodificar el MP4 y cuantizar una paleta, y
+                    eso en el aparato todavía no se hace. Se queda a la vista y
+                    apagado, con la razón escrita: quitarlo dejaría al usuario
+                    buscando una función que la aplicación sí tiene en el
+                    escritorio, sin saber por qué aquí no.
+                */}
+                <p className="text-2xs leading-relaxed text-slate-400">{t(hasNativeBridge() ? 'export.gifHint' : 'export.gifNotHere')}</p>
+                <button type="button" data-testid="export-gif" className="tool-button h-control w-full justify-center border border-panel-600" disabled={running || !folder || !hasNativeBridge()} onClick={() => void exportGif()}>
                   {t('export.gifStart')}
                 </button>
               </div>
@@ -1623,7 +1639,7 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                   {t('export.audioTitle')}
                 </h3>
                 <div role="radiogroup" aria-label={t('export.audioTitle')} className="flex rounded-control bg-panel-900 p-0.5">
-                  {(['mp3', 'wav'] as const).map((kind) => (
+                  {audioKinds.map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -1639,7 +1655,9 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                     </button>
                   ))}
                 </div>
-                <p className="text-2xs leading-relaxed text-slate-400">{t(audioKind === 'mp3' ? 'export.audioHintMp3' : 'export.audioHintWav')}</p>
+                <p className="text-2xs leading-relaxed text-slate-400">
+                  {t(audioKind === 'wav' ? 'export.audioHintWav' : audioKind === 'mp3' ? 'export.audioHintMp3' : 'export.audioM4a')}
+                </p>
                 <button type="button" data-testid="export-audio" className="tool-button h-control w-full justify-center border border-panel-600" disabled={running || !folder} onClick={() => void exportAudioOnly()}>
                   {t('export.audioStart', { kind: audioKind.toUpperCase() })}
                 </button>

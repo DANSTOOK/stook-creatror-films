@@ -193,6 +193,109 @@ async function codificarSonido(
 }
 
 /**
+ * El sonido solo, en WAV: las mismas muestras que ya están en memoria.
+ *
+ * Se exporta para poder comprobar sus bytes uno a uno: es una cabecera de 44
+ * bytes con cuentas exactas dentro, y una cuenta mal hecha ahí da un fichero
+ * que algunos reproductores abren y otros no.
+ *
+ * Es el único formato de sonido que no depende de ningún codificador: la
+ * mezcla ya son float intercalados, y un WAV de 16 bits es esa misma cuenta
+ * con una cabecera de 44 bytes delante. Por eso es el que siempre funciona.
+ *
+ * Cuesta memoria: diez minutos de estéreo a 48 kHz son 115 MB de PCM, encima
+ * de los 230 que ya ocupan los float de la mezcla. Es del orden de lo que la
+ * mezcla misma cuesta, no un orden más.
+ */
+export function empaquetarWav(mezcla: Mezcla): Blob {
+  const canales = Math.max(1, mezcla.canales);
+  let muestras = 0;
+  for (const trozo of mezcla.trozos) muestras += trozo.length;
+
+  const bytes = new ArrayBuffer(44 + muestras * 2);
+  const vista = new DataView(bytes);
+  const texto = (en: number, cadena: string): void => {
+    for (let i = 0; i < cadena.length; i += 1) vista.setUint8(en + i, cadena.charCodeAt(i));
+  };
+
+  texto(0, 'RIFF');
+  vista.setUint32(4, 36 + muestras * 2, true);
+  texto(8, 'WAVE');
+  texto(12, 'fmt ');
+  vista.setUint32(16, 16, true); // tamaño de este bloque
+  vista.setUint16(20, 1, true); // PCM sin comprimir
+  vista.setUint16(22, canales, true);
+  vista.setUint32(24, mezcla.muestreo, true);
+  vista.setUint32(28, mezcla.muestreo * canales * 2, true); // bytes por segundo
+  vista.setUint16(32, canales * 2, true); // bytes por fotograma de sonido
+  vista.setUint16(34, 16, true); // bits por muestra
+  texto(36, 'data');
+  vista.setUint32(40, muestras * 2, true);
+
+  let en = 44;
+  for (const trozo of mezcla.trozos) {
+    for (let i = 0; i < trozo.length; i += 1) {
+      // Recortado antes de convertir: un pico por encima de 1 daría la vuelta
+      // y sonaría como un chasquido, que es lo que hace un recorte mal hecho.
+      const valor = Math.max(-1, Math.min(1, trozo[i]));
+      vista.setInt16(en, Math.round(valor < 0 ? valor * 0x8000 : valor * 0x7fff), true);
+      en += 2;
+    }
+  }
+
+  return new Blob([bytes], { type: 'audio/wav' });
+}
+
+/**
+ * El sonido solo, comprimido: un MP4 con una sola pista de sonido, que es lo
+ * que es un .m4a.
+ *
+ * Aquí no hay MP3 y no lo va a haber: `AudioEncoder` no ofrece ningún
+ * codificador de MP3 en ningún navegador, y meter uno en la página serían
+ * cientos de kilobytes de código para un formato que el AAC del propio aparato
+ * sustituye con mejor sonido al mismo tamaño. El diálogo ofrece M4A donde no
+ * hay MP3, en vez de un botón que falla.
+ */
+async function empaquetarM4a(mezcla: Mezcla, bitrate: number): Promise<Blob | null> {
+  const aac = await codificarSonido(mezcla, bitrate);
+  if (!aac) return null;
+
+  const cabecera = ftyp();
+  const encabezadoMdat = cabeceraMdat();
+  const partes: Uint8Array<ArrayBuffer>[] = [cabecera, encabezadoMdat];
+  let posicion = cabecera.length + encabezadoMdat.length;
+
+  const muestras: Muestra[] = [];
+  for (let i = 0; i < aac.trozos.length; i += 1) {
+    muestras.push({ offset: posicion, size: aac.trozos[i].length, duration: aac.duraciones[i] || 1024, clave: true });
+    partes.push(aac.trozos[i]);
+    posicion += aac.trozos[i].length;
+  }
+
+  // El tamaño del `mdat` cuenta su propia cabecera y todo lo que lleva dentro,
+  // igual que en el vídeo: desde el final del `ftyp` hasta aquí.
+  const corregida: Uint8Array<ArrayBuffer> = new Uint8Array(encabezadoMdat);
+  corregida.set(tamanoMdat(posicion - cabecera.length), POSICION_TAMANO_MDAT);
+  partes[1] = corregida;
+
+  partes.push(
+    moov([
+      {
+        tipo: 'audio',
+        canales: mezcla.canales,
+        muestreo: mezcla.muestreo,
+        escala: mezcla.muestreo,
+        config: aac.config,
+        bitrate: bitrate * 1000,
+        muestras,
+      },
+    ]),
+  );
+
+  return new Blob(partes as BlobPart[], { type: 'audio/mp4' });
+}
+
+/**
  * Sacar el fichero del WebView y dejarlo donde el usuario lo vea.
  *
  * El camino bueno en Android es el selector del sistema (SAF): el usuario
@@ -230,6 +333,54 @@ async function sacarDelWebView(nombre: string, datos: Blob): Promise<Entrega> {
   } catch (error) {
     return { destino: null, cancelada: false, fallo: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * Dejar constancia de un fichero terminado y ofrecer sacarlo al aparato.
+ *
+ * Lo comparten el vídeo y el sonido: los dos acaban con un Blob, los dos lo
+ * guardan dentro de la aplicación -que siempre funciona- y los dos intentan el
+ * selector del sistema, que es lo único que lo pone donde el usuario lo vea.
+ */
+async function entregar(
+  nombre: string,
+  blob: Blob,
+  medidas: { segundos: number; fotogramas: number; fps: number },
+): Promise<Entregado> {
+  // Dentro de la aplicación primero: si el selector falla, el trabajo no se
+  // pierde, está escrito.
+  try {
+    const dir = await carpeta();
+    if (dir) {
+      const handle = await dir.getFileHandle(nombre, { create: true });
+      const salida = await handle.createWritable();
+      await salida.write(blob);
+      await salida.close();
+    }
+  } catch {
+    /* Sin sitio dentro: queda el Blob en memoria, que es de donde sale el SAF. */
+  }
+
+  ultimo = {
+    nombre,
+    bytes: blob.size,
+    segundos: medidas.segundos,
+    fotogramas: medidas.fotogramas,
+    factorTiempoReal:
+      medidas.segundos > 0 && medidas.fps > 0 ? medidas.fotogramas / medidas.fps / medidas.segundos : 0,
+    url: URL.createObjectURL(blob),
+    enElTelefono: null,
+  };
+  ultimoBlob = blob;
+  (globalThis as { __scfExportacion?: Entregado | null }).__scfExportacion = ultimo;
+
+  const entrega = await sacarDelWebView(nombre, blob);
+  ultimo.enElTelefono = entrega.destino;
+  if (entrega.destino) notify(t('export.savedTo', { path: entrega.destino }), 'success');
+  else if (entrega.cancelada) notify(t('export.keptInApp'), 'info');
+  else notify(t('export.couldNotSave', { detail: entrega.fallo ?? '' }), 'warning');
+
+  return ultimo;
 }
 
 /** Los miembros de `FilmoraApi` que esto contesta. */
@@ -292,6 +443,65 @@ export function exportarEnLaPagina(): Record<string, unknown> {
     },
     exportAudioClose: async (clave: string, descartar?: boolean): Promise<void> => {
       if (descartar) mezclas.delete(clave);
+    },
+
+    /*
+      El sonido solo, y por qué el GIF todavía no.
+
+      `exportDeliver` es el que convierte una exportación terminada en otra
+      cosa: un GIF a partir de un MP4 temporal, o el MP3/WAV a partir de la
+      mezcla cruda. En el escritorio los tres los hace ffmpeg. Aquí:
+
+      - **WAV y M4A sí**, y sin ffmpeg: las muestras ya están en memoria, y el
+        AAC lo codifica el propio aparato. Los dos botones del diálogo tenían
+        44 px y no hacían nada más que fallar.
+      - **GIF todavía no.** Hace falta decodificar el MP4 y cuantizar una
+        paleta, que son dos trabajos enteros, no una caja más. Se dice con esas
+        palabras en vez de rechazarlo con «necesita código nativo».
+    */
+    exportDeliver: async (
+      destino: string,
+      nombre: string,
+      tipo: 'gif' | 'mp3' | 'wav' | 'm4a',
+      fuente: string,
+      opciones: { fps?: number; width?: number; sampleRate?: number; channels?: number },
+    ): Promise<string> => {
+      if (tipo === 'gif') throw new Error(t('export.gifNotHere'));
+
+      const mezcla = mezclas.get(fuente);
+      if (!mezcla) throw new Error(t('export.noSound'));
+      if (opciones.sampleRate) mezcla.muestreo = opciones.sampleRate;
+      if (opciones.channels) mezcla.canales = opciones.channels;
+
+      const empezado = performance.now();
+      const extension = tipo === 'wav' ? 'wav' : 'm4a';
+      const limpio =
+        nombre
+          .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+          .replace(/\.(mp3|wav|m4a|mp4)$/i, '')
+          .replace(/[. ]+$/, '')
+          .trim()
+          .slice(0, 180) || 'export';
+      const fichero = `${limpio}.${extension}`;
+
+      // MP3 no existe en esta plataforma; M4A es lo que el aparato sí sabe
+      // comprimir. Pedir MP3 aquí entrega M4A y lo dice en el nombre.
+      const blob = tipo === 'wav' ? empaquetarWav(mezcla) : await empaquetarM4a(mezcla, 192);
+      if (!blob) throw new Error(t('export.noAudioEncoder'));
+      mezclas.delete(fuente);
+
+      const muestrasPorCanal = (() => {
+        let total = 0;
+        for (const trozo of mezcla.trozos) total += trozo.length;
+        return total / Math.max(1, mezcla.canales);
+      })();
+      await entregar(fichero, blob, {
+        segundos: (performance.now() - empezado) / 1000,
+        fotogramas: Math.round(muestrasPorCanal / Math.max(1, mezcla.muestreo)),
+        fps: 1,
+      });
+
+      return `${destino}/${fichero}`;
     },
 
     // --- La imagen ---
@@ -431,30 +641,15 @@ export function exportarEnLaPagina(): Record<string, unknown> {
         blob = new Blob(partes as BlobPart[], { type: 'video/mp4' });
       }
 
-      const segundos = (performance.now() - trabajo.empezado) / 1000;
-      const fotogramas = trabajo.muestras.length;
-      ultimo = {
-        nombre: trabajo.nombre,
-        bytes: blob.size,
-        segundos,
-        fotogramas,
-        // Cuántas veces más rápido que mirarlo: la medida que usan las pruebas
-        // de rendimiento de Android (CTS mide fotogramas por segundo; esto es
-        // lo mismo dividido por los fotogramas por segundo del proyecto).
-        factorTiempoReal: segundos > 0 ? fotogramas / ajustes.fps / segundos : 0,
-        url: URL.createObjectURL(blob),
-        enElTelefono: null,
-      };
-      ultimoBlob = blob;
-
-      // Y dónde quedó, dicho: guardado donde el usuario eligió, o dentro de la
-      // aplicación, con el botón del propio diálogo para sacarlo.
-      const entrega = await sacarDelWebView(trabajo.nombre, blob);
-      ultimo.enElTelefono = entrega.destino;
-      if (entrega.destino) notify(t('export.savedTo', { path: entrega.destino }), 'success');
-      else if (entrega.cancelada) notify(t('export.keptInApp'), 'info');
-      else notify(t('export.couldNotSave', { detail: entrega.fallo ?? '' }), 'warning');
-      (globalThis as { __scfExportacion?: Entregado | null }).__scfExportacion = ultimo;
+      // El factor de tiempo real que mide esto -fotogramas salidos entre los
+      // fotogramas por segundo del proyecto, entre los segundos de reloj- es la
+      // medida que usan las pruebas de rendimiento de Android, y la que dice si
+      // este aparato puede con el proyecto.
+      await entregar(trabajo.nombre, blob, {
+        segundos: (performance.now() - trabajo.empezado) / 1000,
+        fotogramas: trabajo.muestras.length,
+        fps: ajustes.fps,
+      });
     },
 
     exportCancel: async (id: string): Promise<void> => {

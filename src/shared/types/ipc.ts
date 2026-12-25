@@ -1046,11 +1046,14 @@ export interface FilmoraApi {
    * A file made from a finished render (main/exporter/deliverables.ts): a GIF
    * from `source` (a temporary video, removed after), or MP3/WAV from `source`
    * (the raw mix, removed after). Written as `name` in `folder`; its path.
+   *
+   * `m4a` is the phone's: a browser has no MP3 encoder, and the AAC the device
+   * itself compresses with is the same size (src/android/exportar.ts).
    */
   exportDeliver(
     folder: string,
     name: string,
-    kind: 'gif' | 'mp3' | 'wav',
+    kind: 'gif' | 'mp3' | 'wav' | 'm4a',
     source: string,
     options: { fps?: number; width?: number; sampleRate?: number; channels?: number },
   ): Promise<string>;
