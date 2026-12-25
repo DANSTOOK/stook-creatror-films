@@ -180,26 +180,37 @@ jobs:
           mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
 
           cat > /tmp/notas.md <<NOTAS
-          **El editor entero dentro de un WebView**, por primera vez. Es el mismo
-          pintor del escritorio compilado para Android, con un puente en el sitio
-          donde Electron pone su preload. Debajo no hay proceso principal.
+          **El editor entero dentro de un WebView.** Es el mismo pintor del
+          escritorio compilado para Android, con un puente en el sitio donde
+          Electron pone su preload. Debajo no hay proceso principal: lo que aquí
+          hace falta lo hace el propio navegador.
 
           ### Lo que funciona, medido antes de publicarlo
 
-          - Abre, y abre el editor completo: visor, transporte y línea de tiempo.
-          - **Importa vídeo** por el selector de archivos del sistema, lo
-            decodifica y lo mide el propio WebView.
-          - El vídeo llega a la línea de tiempo por el «+» de la ficha, que es
-            por donde llega un dedo: arrastrar no existe en una pantalla táctil.
-          - Las barras de estado y navegación de Android ya no tapan nada.
+          - Abre el editor completo: visor, transporte y línea de tiempo, y
+            contesta a un dedo desde el primer toque.
+          - **Importa vídeo** por el selector del sistema, lo decodifica y lo mide.
+            La tira de fotogramas y la onda del sonido se hacen aquí dentro.
+          - **Guarda proyectos** en el almacenamiento privado de la aplicación, los
+            lista al arrancar y los vuelve a abrir donde se dejaron.
+          - **Exporta de verdad**: un MP4 con `h264` y `aac`, comprimido por
+            WebCodecs y con las cajas del fichero escritas a mano, y entregado por
+            el selector de Android. Si no hay selector, se queda dentro de la
+            aplicación y se puede sacar desde ahí.
+          - Con el dedo: las tres fichas de abajo, el menú largo de un corte, el
+            buscador de órdenes, el mezclador, los cajones de panel -que se cierran
+            tocando fuera- y el visor a pantalla completa.
+          - De pie y tumbado, en teléfono y en tableta: ninguna agarradera por
+            debajo de los 40 px que acierta un dedo, y nada recortado sin forma de
+            traerlo.
+          - Las barras de estado y navegación de Android no tapan nada.
 
           ### Lo que NO funciona todavía, y no es un fallo
 
-          - **Guardar y exportar.** Un navegador no tiene dónde escribir, y eso
-            necesita el almacenamiento de Android (SAF), que es el trabajo que
-            viene ahora.
-          - Subtítulos, voces, matting, Directo, YouTube, proxies, grabar la
-            pantalla: apagados a propósito en esta fase.
+          - Exportar GIF: pide un decodificador y una paleta que esta fase no trae.
+          - Subtítulos automáticos, voces, matting, Directo, YouTube, proxies y
+            grabar la pantalla: apagados a propósito, porque necesitan un proceso
+            nativo que aquí no hay.
 
           | | |
           |---|---|
@@ -207,6 +218,11 @@ jobs:
           | Tamaño | ${mb} MB |
           | Arquitectura | **arm64** — cualquier móvil o tableta de hoy. En un emulador x86 no arranca. |
           | Firma | **clave de depuración de Android**, no una de publicación |
+
+          Cada versión va firmada con una clave de depuración nueva, así que al
+          instalarla encima de la anterior Android la trata como otra aplicación:
+          hay que desinstalar la vieja, y los proyectos guardados en ella se van
+          con ella.
 
           Para instalarlo hay que dejar que el navegador o el gestor de archivos
           instale aplicaciones de origen desconocido, porque no viene de la tienda.
