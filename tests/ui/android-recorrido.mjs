@@ -101,6 +101,9 @@ async function main() {
     const orden = (nombre) => window.evaluate((n) => window.dispatchEvent(new CustomEvent('scf:menu-command', { detail: n })), nombre);
 
     await window.getByRole('heading', { name: /STOOK CREATOR FILMS/ }).waitFor({ timeout: 30_000 });
+    // La pantalla de inicio es la primera que se toca y la que más veces se
+    // dijo que no respondía. Se mide entera antes de entrar a ningún proyecto.
+    await medirAgarraderas('inicio', null);
 
     /* 1. Las tres fichas del teléfono, que es toda la navegación que hay ------------------- */
     await paso('crear proyecto', async () => {
@@ -141,8 +144,35 @@ async function main() {
       await window.waitForFunction(() => Object.keys(window.__scfStore?.getState().project.clips ?? {}).length > 0, null, { timeout: 30_000 });
     });
 
+    /*
+      El inspector con un corte elegido, que no es el mismo panel.
+
+      Sin nada elegido enseña los ajustes del proyecto: media docena de filas.
+      Con un corte enseña la forma, el color, el sonido y la velocidad, que es
+      donde vive casi todo lo que se ajusta en un editor. Medirlo vacío dejaba
+      fuera la mayor parte de los mandos de la aplicación.
+    */
+    await paso('elegir el corte', async () => {
+      await window.evaluate(() => {
+        const estado = window.__scfStore.getState();
+        estado.selectClips([Object.keys(estado.project.clips)[0]]);
+      });
+      await window.getByTestId('phone-tab-inspector').click({ force: true, timeout: 20_000 });
+      await window.waitForTimeout(700);
+      // Las secciones plegadas no se miden: se abren todas primero.
+      const plegadas = await window.evaluate(() => {
+        const cerradas = [...document.querySelectorAll('[data-testid="inspector-panel"] [aria-expanded="false"]')];
+        for (const e of cerradas) e.click();
+        return cerradas.length;
+      });
+      await window.waitForTimeout(700);
+      if (plegadas > 0) await window.waitForTimeout(400);
+      await medirAgarraderas('inspector con corte', '[data-testid="inspector-panel"]');
+    });
+
     /* 3. Cada ficha de la biblioteca: las once ------------------------------------------- */
     const vacias = [];
+    await paso('a medios otra vez', () => window.getByTestId('phone-tab-media').click({ force: true, timeout: 20_000 }));
     for (const ficha of FICHAS_BIBLIOTECA) {
       await paso(`biblioteca ${ficha}`, async () => {
         await window.getByTestId(`library-tab-${ficha}`).click({ force: true, timeout: 20_000 });
@@ -165,6 +195,51 @@ async function main() {
       'las once fichas de la biblioteca abren con algo dentro, no en blanco',
       vacias.length === 0,
       vacias.length ? `vacías: ${vacias.join(', ')}` : 'todas con contenido',
+    );
+
+    /*
+      El menú largo de un corte, que en el teléfono se abre con el dedo quieto.
+
+      Dos cosas que ya han fallado aquí: las filas salían a 28 px -nueve
+      opciones, el menú entero 298 px para elegir entre borrar, silenciar y
+      aislar- y un menú largo acababa por debajo de la barra de navegación del
+      sistema, con sus últimas opciones fuera de alcance. Las dos se miden: los
+      mandos por el barrido, y que quepa, aquí mismo.
+    */
+    const menu = {};
+    await paso('menú del corte', async () => {
+      await window.getByTestId('phone-tab-timeline').click({ force: true, timeout: 20_000 });
+      await window.waitForTimeout(500);
+      const donde = await window.evaluate(() => {
+        const estado = window.__scfStore.getState();
+        const corte = Object.values(estado.project.clips)[0];
+        const fila = window.__scfTimelineRow(corte.trackId);
+        const lienzo = document.querySelector('[data-testid="timeline-canvas"]').getBoundingClientRect();
+        return {
+          x: Math.round(lienzo.x + (corte.startFrame + corte.durationFrames / 2) * estado.ui.pixelsPerFrame - estado.ui.scrollLeftPx),
+          y: Math.round(lienzo.top + fila.top + fila.height / 2),
+        };
+      });
+      // Con el dedo quieto, que es como se abre en una pantalla táctil.
+      const cdp = await window.context().newCDPSession(window);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: donde.x, y: donde.y, id: 1 }] });
+      await window.waitForTimeout(700);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await window.waitForTimeout(500);
+      menu.abierto = await window.evaluate(() => Boolean(document.querySelector('[role="menu"]')));
+      if (menu.abierto) {
+        await medirAgarraderas('menú del corte', '[role="menu"]');
+        menu.cabe = await window.evaluate(() => {
+          const caja = document.querySelector('[role="menu"]').getBoundingClientRect();
+          return caja.top >= -1 && caja.bottom <= window.innerHeight + 1 && caja.left >= -1 && caja.right <= window.innerWidth + 1;
+        });
+        await window.keyboard.press('Escape');
+      }
+    });
+    check(
+      'el menú largo de un corte se abre con el dedo quieto y cabe entero en la pantalla',
+      menu.abierto === true && menu.cabe === true,
+      `abierto ${menu.abierto}, cabe ${menu.cabe}`,
     );
 
     /* 4. Lo que se abre encima: mezclador, ajustes, exportación ---------------------------- */

@@ -1043,6 +1043,21 @@
     }
 
     /*
+      La cabecera de cada grupo del inspector: la fila mide 36 px y el botón de
+      plegar que lleva dentro, 24. Es lo que se toca para abrir «Forma»,
+      «Color», «Sonido» o «Velocidad», o sea para llegar a casi todo lo que se
+      ajusta de un corte. Crecen los dos: el botón, y la fila con él, que si no
+      un botón de 44 dentro de una fila de 36 se sale por los lados.
+    */
+    [data-section] > div:has(> button[aria-expanded]) {
+      min-height: var(--control-h);
+    }
+
+    [data-section] > div > button[aria-expanded] {
+      min-height: var(--control-h);
+    }
+
+    /*
       The switch is 26x16 - a target of 7 mm by 4. It is drawn rather than
       composed, with the thumb painted as a radial gradient in the background,
       so growing it means growing the painting with it: the track, the cell the

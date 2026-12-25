@@ -102,10 +102,27 @@ module.exports = {
         control: '28px',
         'control-primary': '32px',
       },
+      /*
+        Los suelos siguen a la variable, y las alturas no.
+
+        `h-control` escribe 28 px en la clase, y por eso el puntero grueso lo
+        levanta con una regla aparte en index.css: son propiedades distintas
+        -`height` la clase, `min-height` el suelo- y conviven. Pero
+        `min-h-control` escribía los mismos 28 px en la MISMA propiedad que el
+        suelo, y una utilidad de Tailwind gana siempre a una regla de la capa
+        base, pase lo que pase con la especificidad. Resultado medido: la fila
+        de «Separar el sonido» del menú largo -la que lleva una nota debajo, y
+        por eso lleva `min-h-control` en vez de `h-control`- salía a 37 px en el
+        teléfono mientras las otras nueve estaban a 44.
+
+        Con la variable dentro, el suelo es el suelo en los dos sitios. En el
+        escritorio no cambia nada: ahí la variable vale justo lo que estaba
+        escrito.
+      */
       minHeight: {
-        'control-dense': '24px',
-        control: '28px',
-        'control-primary': '32px',
+        'control-dense': 'var(--control-h-dense)',
+        control: 'var(--control-h)',
+        'control-primary': 'var(--control-h-primary)',
       },
     },
   },

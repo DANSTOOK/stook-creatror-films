@@ -65,7 +65,7 @@ export function StabilizeRow({ asset }: { asset: MediaAsset }): JSX.Element {
             aria-checked={current === choice}
             data-testid={`inspector-stabilize-${choice}`}
             disabled={working !== null}
-            className={`rounded-[4px] py-1 text-2xs ${current === choice ? 'bg-panel-700 font-medium text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
+            className={`h-control-dense rounded-[4px] py-1 text-2xs ${current === choice ? 'bg-panel-700 font-medium text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
             onClick={() => void choose(choice)}
           >
             {t(`stabilize.${choice}` as 'stabilize.off')}
