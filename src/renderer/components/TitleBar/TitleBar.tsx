@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Compass, Headphones, Home as HomeIcon, Keyboard, MoreHorizontal, PanelBottom, PanelLeft, PanelRight, Redo2, Search, Settings, Share2, Undo2 } from 'lucide-react';
+import { ChevronDown, Compass, FolderOpen, Headphones, Home as HomeIcon, Keyboard, MoreHorizontal, PanelBottom, PanelLeft, PanelRight, Redo2, Save, SaveAll, Search, Settings, Share2, Undo2 } from 'lucide-react';
 import type { AppMenuEntry } from '@shared/types/ipc';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from '@renderer/components/ContextMenu';
 import { tip } from '@renderer/components/Tooltip/Tooltip';
+import { invokeMenuCommand } from '@renderer/menuCommand';
 import { useT, type MessageKey } from '@renderer/i18n';
 // Shared with the palette, so both show the same key beside the same command.
 import { acceleratorLabel } from '@renderer/components/CommandPalette/commands';
@@ -192,6 +193,24 @@ export function TitleBar({
       proceso principal.
     */
     const entradas = [
+      /*
+        Guardar y abrir, donde no hay menú de aplicación que los lleve.
+
+        En el escritorio viven en el menú del logo, que lo monta el proceso
+        principal. En el teléfono ese botón no está -no hay menú que abrir-, y
+        con él se quedaron fuera Guardar y Abrir: la única manera de guardar era
+        Ctrl+S, en un aparato sin teclado. Se podía trabajar una tarde entera
+        sin forma de guardar el trabajo. Van por el mismo encaminador de órdenes
+        que usa el menú de verdad (invokeMenuCommand), no por un camino aparte.
+      */
+      ...(nativeAvailable
+        ? []
+        : [
+            { label: t('menu.save'), icon: Save, onSelect: () => invokeMenuCommand('save') },
+            { label: t('menu.saveAs'), icon: SaveAll, onSelect: () => invokeMenuCommand('saveAs') },
+            { label: t('menu.open'), icon: FolderOpen, onSelect: () => invokeMenuCommand('open') },
+            { separator: true },
+          ]),
       { label: t('titlebar.search'), icon: Search, shortcut: acceleratorLabel('CmdOrCtrl+Shift+P'), onSelect: onCommandPalette },
       { label: t('toolbar.mixer'), icon: Headphones, checked: mixerOpen, onSelect: onMixer },
       { separator: true },

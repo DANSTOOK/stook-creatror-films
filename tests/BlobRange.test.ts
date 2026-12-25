@@ -54,7 +54,7 @@ function fingeFetch(): void {
   vi.stubGlobal('fetch', async (url: string, init?: { headers?: Record<string, string> }) => {
     peticiones.push(url);
     if (url.startsWith('blob:')) {
-      return { blob: async () => new Blob([bytes]) };
+      return { blob: async () => new Blob([new Uint8Array(bytes)]) };
     }
     const rango = /bytes=(\d+)-(\d+)/.exec(init?.headers?.Range ?? '');
     if (!rango) throw new Error('sin Range');

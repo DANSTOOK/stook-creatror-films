@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Clock, Film, FolderOpen, FolderPlus, Languages, LifeBuoy, Plus, Search, Sparkles, X } from 'lucide-react';
+import { Clock, Film, FolderOpen, FolderPlus, HardDrive, Languages, LifeBuoy, Plus, Search, Sparkles, X } from 'lucide-react';
 import type { ProjectRecovery, ProjectTemplate, RecentProject } from '@shared/types/ipc';
 import { MyTemplates } from '@renderer/project/templates';
 import { canStoreProjects, hasNativeBridge } from '@renderer/media/importMedia';
+import {
+  canStoreMedia,
+  megabytes,
+  storedMediaUsage,
+  sweepUnreferenced,
+  type StoredMediaUsage,
+} from '@renderer/media/pageStore';
+import { notify } from '@renderer/notifications/notifications';
 import { STARTER_KITS } from '@renderer/project/kits';
 import { useFlip } from '@renderer/motion/useFlip';
 import { formatLength, nextUntitledName, relativeTime } from '@renderer/project/projectSession';
@@ -141,7 +149,58 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
   const forget = async (path: string): Promise<void> => {
     await window.filmora.projectsForget(path).catch(() => undefined);
     await refresh();
+    void readStorage();
   };
+
+  /*
+    Lo que ocupan las copias, y cómo devolver lo que ya no sirve.
+
+    Sólo aparece donde la aplicación guarda copias - el teléfono -, porque en
+    el escritorio no hay ninguna: allí el proyecto apunta al fichero donde
+    está. Y aparece con su cifra desde el principio en vez de detrás de un
+    ajuste: son los megabytes de la memoria del aparato, y el usuario los paga
+    tanto si se los enseñamos como si no.
+  */
+  const [storage, setStorage] = useState<StoredMediaUsage | null>(null);
+  const [sweeping, setSweeping] = useState(false);
+
+  const readStorage = useCallback(async () => {
+    if (!canStoreMedia()) return;
+    setStorage(await storedMediaUsage().catch(() => null));
+  }, []);
+
+  useEffect(() => {
+    void readStorage();
+  }, [readStorage]);
+
+  const freeUp = useCallback(async (): Promise<void> => {
+    setSweeping(true);
+    try {
+      // De los proyectos guardados, no del índice: la pregunta es qué ficheros
+      // hay dentro de ellos. Y del trabajo sin guardar que se ofrece recuperar,
+      // que es el que más fácil sería tirar por accidente.
+      const projects = await window.filmora.projectsList().catch(() => []);
+      const documents: string[] = [];
+      for (const project of projects) {
+        const opened = await window.filmora.projectsOpenRecent(project.path).catch(() => null);
+        if (opened) documents.push(opened.contents);
+      }
+      if (recovery?.contents) documents.push(recovery.contents);
+
+      const swept = await sweepUnreferenced(documents);
+      notify(
+        swept.refused
+          ? t('store.sweptRefused')
+          : swept.removed === 0
+            ? t('store.sweptNothing')
+            : t('store.swept', { size: megabytes(swept.bytes), count: swept.removed }),
+        swept.refused ? 'warning' : swept.removed === 0 ? 'info' : 'success',
+      );
+      await readStorage();
+    } finally {
+      setSweeping(false);
+    }
+  }, [readStorage, recovery, t]);
 
   return (
     <main
@@ -344,7 +403,11 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
             <button
               type="button"
               className="scf-surface scf-lift flex h-[132px] w-40 shrink-0 flex-col items-center justify-center gap-2.5 rounded-panel text-sm text-slate-200"
-              disabled={!dialogos}
+              /* Abrir un .scf ya no necesita proceso principal: lo abre el
+                 selector del sistema, y el proyecto se queda dentro de la
+                 aplicación. Lo que sí sigue sin existir en el teléfono es
+                 elegir carpeta, que es el botón de arriba. */
+              disabled={!native}
               onClick={onOpenDialog}
             >
               <FolderOpen size={26} className="text-slate-300" />
@@ -400,6 +463,33 @@ export function Home({ onBlank, onCreate, onOpenDialog, onOpenRecent, onRecover,
               </label>
             )}
           </div>
+
+          {storage && storage.files > 0 && (
+            <div
+              className="scf-rise mb-3 flex items-center gap-3 rounded-menu border border-panel-700 bg-panel-800/60 px-3 py-2"
+              style={stagger(1)}
+              data-testid="home-storage"
+            >
+              <HardDrive size={14} className="shrink-0 text-slate-400" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs text-slate-200">
+                  {t('store.title')} · {t('store.copies', { size: megabytes(storage.bytes), count: storage.files })}
+                </p>
+                <p className="truncate text-2xs text-slate-400" title={t('store.what')}>
+                  {t('store.what')}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="tool-button h-control shrink-0"
+                data-testid="home-storage-sweep"
+                disabled={sweeping}
+                onClick={() => void freeUp()}
+              >
+                {t('store.freeUp')}
+              </button>
+            </div>
+          )}
 
           <div className="scf-home-recent min-h-0 flex-1 overflow-y-auto pr-1">
             {recent === null ? null : recent.length === 0 ? (

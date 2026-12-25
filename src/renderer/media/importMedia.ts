@@ -6,6 +6,7 @@ import { explainImportFailure } from '@renderer/engine/diagnoseContainer';
 import { t } from '@renderer/i18n';
 import { errorText } from '@renderer/errorText';
 import { dismissNotification, notify } from '@renderer/notifications/notifications';
+import { canStoreMedia, isStoredMedia, storeMedia, storedMediaUrl } from './pageStore';
 
 /**
  * One import path for every way a file can arrive.
@@ -240,7 +241,20 @@ export async function importFromFiles(
     try {
       // A File is already a Blob, but it may carry an empty or wrong type.
       const blob = file.type ? file : new Blob([await file.arrayBuffer()], { type: mimeForFile(file.name) });
-      assets.push(await buildAsset({ name: file.name, blob }, fps));
+      // No path on disk, so the app keeps its own copy and stores that as the
+      // asset's source: without it the project reopens with everything
+      // missing, and on a phone there is no native dialog to relink with.
+      // Failing to copy does not fail the import - the clip still edits and
+      // exports in this session - but the user is told it will not come back.
+      let sourcePath: string | undefined;
+      if (canStoreMedia()) {
+        try {
+          sourcePath = await storeMedia(file.name, blob);
+        } catch (error) {
+          notify(t('store.notKept', { name: file.name, reason: errorText(error) }), 'warning');
+        }
+      }
+      assets.push(await buildAsset({ name: file.name, blob, ...(sourcePath ? { sourcePath } : {}) }, fps));
     } catch (error) {
       rejected.push({
         name: file.name,
@@ -440,7 +454,27 @@ async function playableAsset(file: { path: string; name: string }, fps: number):
  */
 export async function rehydrateAssets(assets: MediaAsset[]): Promise<MediaAsset[]> {
   if (!hasNativeBridge()) {
-    return assets.map((asset) => ({ ...asset, missing: true }));
+    // No main process, but the app may still keep its own copies (pageStore):
+    // that is the whole of what makes a saved project worth anything on a
+    // phone. Anything imported before there were copies, or whose copy was
+    // swept, is still flagged missing - which is the truth.
+    return Promise.all(
+      assets.map(async (asset) => {
+        if (!isStoredMedia(asset.sourcePath)) return { ...asset, missing: true };
+        try {
+          const uri = await storedMediaUrl(asset.sourcePath);
+          // Both of these were made by a session that is over: a proxy file
+          // nobody wrote here, and audio extracted by ffmpeg. The engine reads
+          // the sound out of the video itself in this build.
+          const { audioUri: _stale, proxyUri: _staleProxy, ...rest } = asset;
+          void _stale;
+          void _staleProxy;
+          return { ...rest, uri, missing: false };
+        } catch {
+          return { ...asset, missing: true };
+        }
+      }),
+    );
   }
 
   return Promise.all(

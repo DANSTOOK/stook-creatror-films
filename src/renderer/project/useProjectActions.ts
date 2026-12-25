@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { getActiveFrameRenderer } from '@renderer/engine/FrameRenderer';
-import { canStoreProjects, hasNativeBridge, rehydrateDocument } from '@renderer/media/importMedia';
+import { canStoreProjects, rehydrateDocument } from '@renderer/media/importMedia';
 import { useProjectStore } from '@renderer/store/useProjectStore';
 import { applyKit } from './kits';
 import type { ProjectDocument } from '@renderer/store/types';
@@ -292,7 +292,10 @@ export function useProjectActions(): ProjectActions {
   }, [confirmLeave, loadDetached]);
 
   const openFromDialog = useCallback(async (): Promise<boolean> => {
-    if (!hasNativeBridge() || !(await confirmLeave())) return false;
+    // No el proceso principal, sino si hay de dónde abrir: en Android el
+    // selector del sistema lo pone el propio WebView, y el proyecto elegido
+    // entra en la carpeta de la aplicación (src/android/proyectos.ts).
+    if (!canStoreProjects() || !(await confirmLeave())) return false;
     const opened = await window.filmora.openProject();
     return opened ? load(opened) : false;
   }, [confirmLeave, load]);

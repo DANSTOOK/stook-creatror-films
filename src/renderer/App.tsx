@@ -66,7 +66,7 @@ import {
   type PanelLayout,
 } from './layout/layoutSizes';
 import { useViewportSize } from './layout/useViewportSize';
-import { canExport, hasNativeBridge } from './media/importMedia';
+import { canExport, canStoreProjects, hasNativeBridge } from './media/importMedia';
 import { useProjectActions } from './project/useProjectActions';
 import { useAutosave } from './project/useAutosave';
 import { getActiveFrameRenderer } from './engine/FrameRenderer';
@@ -513,6 +513,16 @@ export default function App(): JSX.Element {
   // Saving, opening and exporting all go through the native bridge, so those
   // controls are disabled rather than throwing when running in a browser.
   const nativeAvailable = hasNativeBridge();
+  /*
+    Guardar y abrir no es lo mismo que tener proceso principal.
+
+    Estas tres órdenes estaban detrás de `nativeAvailable`, así que en el
+    teléfono Ctrl+S y «Guardar» no hacían absolutamente nada: ni guardaban ni
+    decían por qué. Y sí hay dónde guardar - la carpeta de la aplicación, que
+    es lo que contesta `canStoreProjects` - y hay de dónde abrir, porque el
+    selector de ficheros lo pone el propio WebView (src/android/proyectos.ts).
+  */
+  const projectsAvailable = canStoreProjects();
   const exportAvailable = canExport();
 
   const canUndo = useHistoryStore((state) => state.canUndo);
@@ -568,11 +578,11 @@ export default function App(): JSX.Element {
         void actions.newBlank();
         return;
       case 'open':
-        if (nativeAvailable) void actions.openFromDialog();
+        if (projectsAvailable) void actions.openFromDialog();
         return;
       case 'save':
       case 'saveAs':
-        if (nativeAvailable) void actions.save(command === 'saveAs');
+        if (projectsAvailable) void actions.save(command === 'saveAs');
         return;
       case 'import':
         // The media panel owns importing; bring it back first if it was put away.

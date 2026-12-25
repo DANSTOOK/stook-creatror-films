@@ -100,6 +100,11 @@ app.whenReady().then(() => {
     'utf8',
   );
 
+  // Desde cero: el perfil guarda el OPFS y los recientes entre ejecuciones, y
+  // la prueba del viaje de ida y vuelta cuenta proyectos.
+  const { rmSync } = await import('node:fs');
+  rmSync(join(root, '.ui-tmp', 'android-arranque', 'profile'), { recursive: true, force: true });
+
   const app = await electron.launch({
     args: [`--user-data-dir=${join(root, '.ui-tmp', 'android-arranque', 'profile')}`, arranque],
     cwd: root,
@@ -110,6 +115,23 @@ app.whenReady().then(() => {
   try {
     const window = await app.firstWindow();
     window.on('pageerror', (error) => errores.push(error.message));
+
+    /*
+      Esperar algo que sólo se sabe preguntándole al puente.
+
+      `waitForFunction` con una función `async` da por cierta la promesa misma,
+      no lo que devuelve: la primera versión de la prueba de guardado pasaba
+      siempre, incluso cuando no se había guardado nada. Esto pregunta y mira la
+      respuesta.
+    */
+    const esperarA = async (fn, ms = 30_000) => {
+      const fin = Date.now() + ms;
+      for (;;) {
+        if (await window.evaluate(fn)) return true;
+        if (Date.now() > fin) return false;
+        await window.waitForTimeout(250);
+      }
+    };
 
     const titulo = window.getByRole('heading', { name: /STOOK CREATOR FILMS/ });
     await titulo.waitFor({ timeout: 30_000 });
@@ -224,6 +246,65 @@ app.whenReady().then(() => {
       'y el vídeo llega a la línea de tiempo por donde llegaría un dedo',
       enLinea.cuantos === 1 && enLinea.fotogramas > 0,
       `${enLinea.pista}: ${enLinea.cuantos} corte de ${enLinea.fotogramas} fotogramas`,
+    );
+
+    /*
+      Y lo que decide si guardar un proyecto en el teléfono vale algo: que el
+      trabajo siga ahí después de cerrar la aplicación.
+
+      Hasta aquí no valía. El selector del sistema entrega un `File` y nada
+      más, así que el medio vivía en un `blob:` que muere con la página, y
+      `rehydrateAssets` marcaba **todos** los medios como perdidos al reabrir -
+      sin diálogo nativo con el que volver a vincularlos. Ahora la importación
+      deja su copia en la carpeta de la aplicación y el proyecto apunta a ella.
+    */
+    const copia = await window.evaluate(() => window.__scfStore.getState().assets[0].sourcePath ?? null);
+    check(
+      'la importación deja su copia dentro de la aplicación',
+      typeof copia === 'string' && copia.startsWith('Media on this device/'),
+      String(copia),
+    );
+
+    // Guardar un proyecto en blanco: el pintor llama a `saveProjectAs`, que es
+    // del montón `dialog:` y se rechazaba. Se podía trabajar una hora y no
+    // había manera de guardar.
+    await window.evaluate(() => window.dispatchEvent(new CustomEvent('scf:menu-command', { detail: 'save' })));
+    const guardado = await esperarA(async () => (await window.filmora.projectsList()).length > 0);
+    check('guardar un proyecto en blanco ya no se rechaza', guardado);
+
+    // Y la prueba de verdad: recargar es cerrar la aplicación. Otra página,
+    // otras URL, el `blob:` de antes ya no resuelve.
+    await window.evaluate(() => window.location.reload());
+    await titulo.waitFor({ timeout: 30_000 });
+    const tarjetas = window.locator('.scf-home-recent button[aria-label]');
+    await tarjetas.first().waitFor({ timeout: 30_000 });
+    check('el proyecto está en los recientes después de cerrarla', (await tarjetas.count()) >= 1);
+
+    await tarjetas.first().click({ force: true, timeout: 30_000 });
+    await window.waitForSelector('[data-testid="preview-panel"]', { timeout: 30_000 });
+    await window.waitForFunction(() => (window.__scfStore?.getState().assets.length ?? 0) > 0, null, { timeout: 30_000 });
+    const vuelto = await window.evaluate(() => {
+      const estado = window.__scfStore.getState();
+      const a = estado.assets[0];
+      const cortes = Object.values(estado.project.clips);
+      return {
+        missing: a.missing === true,
+        uri: a.uri,
+        ancho: a.width,
+        alto: a.height,
+        cortes: cortes.length,
+        apunta: cortes.length > 0 ? cortes[0].sourceUri === a.uri : false,
+      };
+    });
+    check(
+      'y al reabrirlo el vídeo está, no perdido',
+      !vuelto.missing && vuelto.ancho === 640 && vuelto.alto === 360,
+      vuelto.missing ? 'marcado como perdido' : `${vuelto.ancho}x${vuelto.alto}`,
+    );
+    check(
+      'con una URL nueva, y el corte de la línea de tiempo apuntando a ella',
+      vuelto.uri.startsWith('blob:') && vuelto.cortes === 1 && vuelto.apunta,
+      `${vuelto.cortes} corte, apunta: ${vuelto.apunta}`,
     );
 
     // Esto va al final a propósito: llama al puente él mismo, y si fuera

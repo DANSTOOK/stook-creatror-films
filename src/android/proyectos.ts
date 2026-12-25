@@ -22,6 +22,7 @@
  */
 
 import type { ProjectBackup, ProjectRecovery, RecentProject, RecentProjectInput } from '@shared/types/ipc';
+import { elegirFichero } from './elegir';
 
 /** La carpeta, tal como se le enseña al usuario. */
 export const CARPETA = 'Proyectos del teléfono';
@@ -181,6 +182,55 @@ export function proyectosEnLaPagina(): Record<string, unknown> {
       return rutaDe(fichero);
     },
 
+    /*
+      Guardar un proyecto que todavía no es un fichero.
+
+      El pintor llama aquí siempre que no hay ruta -o sea, «Proyecto en blanco»
+      y luego Guardar, y también Guardar como-, y hasta ahora se rechazaba: el
+      canal es del montón `dialog:`, que en Android es el SAF. O sea que se
+      podía trabajar una hora sobre un proyecto en blanco y no había manera de
+      guardarlo.
+
+      Sin diálogo del sistema no se le puede pedir al usuario dónde ni con qué
+      nombre, así que se usa el que trae sugerido -el nombre del proyecto, que
+      él mismo eligió o que la pantalla de inicio propuso- y se guarda en la
+      única carpeta que hay. No se pisa nada: si ya había uno así, lleva un
+      número detrás. El nombre se cambia luego desde la barra de título, que es
+      `projectsRename` y sí existe aquí.
+    */
+    saveProjectAs: async (contenido: string, sugerido?: string): Promise<string> => {
+      const base = (sugerido ?? 'Proyecto').replace(/\.scf$/i, '');
+      const fichero = nuevoFichero(base, leerIndice().map((f) => f.fichero));
+      await escribir(fichero, contenido);
+      apunta({ fichero, path: rutaDe(fichero), name: base || 'Proyecto' });
+      return rutaDe(fichero);
+    },
+
+    /*
+      Abrir un .scf que está en el teléfono y no en la aplicación.
+
+      El selector del sistema entrega el contenido y nada más - ni ruta ni
+      permiso que dure más que la elección -, así que el proyecto se copia
+      dentro de la aplicación y a partir de ahí es uno más: sale en la lista de
+      recientes, se guarda con Ctrl+S y sobrevive a cerrarla. Eso es lo que un
+      WebView puede prometer de verdad; decir que se está editando el fichero de
+      fuera sería mentira, porque el siguiente guardado no podría tocarlo.
+
+      Los medios que nombre serán los de *aquel* aparato, así que al abrirlo
+      saldrán como perdidos. Es la verdad, y es la misma que da el escritorio
+      cuando el disco donde estaban no está puesto.
+    */
+    openProject: async (): Promise<{ path: string; contents: string } | null> => {
+      const fichero = await elegirFichero('.scf,application/json');
+      if (!fichero) return null;
+      const contenido = await fichero.text();
+      const nombre = fichero.name.replace(/\.scf$/i, '') || 'Proyecto';
+      const destino = nuevoFichero(nombre, leerIndice().map((f) => f.fichero));
+      await escribir(destino, contenido);
+      apunta({ fichero: destino, path: rutaDe(destino), name: nombre });
+      return { path: rutaDe(destino), contents: contenido };
+    },
+
     projectsSave: async (ruta: string, contenido: string): Promise<string> => {
       const fichero = ficheroDe(ruta) || nuevoFichero('Proyecto', leerIndice().map((f) => f.fichero));
       await escribir(fichero, contenido);
@@ -198,8 +248,11 @@ export function proyectosEnLaPagina(): Record<string, unknown> {
         escribirIndice(leerIndice().map((f) => (f.fichero === fichero ? { ...f, exists: false } : f)));
         return null;
       }
-      const ficha = leerIndice().find((f) => f.fichero === fichero);
-      if (ficha) apunta({ ...ficha, lastOpened: ahora() });
+      // Leer un proyecto no es abrirlo: el escritorio tampoco toca la lista
+      // aquí, y el pintor apunta el reciente él mismo (`projectsRecord`) en
+      // cuanto el documento está en pantalla. Bumpear la fecha aquí hacía que
+      // cualquier cosa que lea los proyectos -el barrido de copias, sin ir más
+      // lejos- reordenara la pantalla de inicio sin que nadie abriera nada.
       return { path: ruta, contents: contenido };
     },
 
