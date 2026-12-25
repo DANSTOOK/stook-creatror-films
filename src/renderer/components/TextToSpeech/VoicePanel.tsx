@@ -137,7 +137,11 @@ export function VoicePanel(): JSX.Element {
   };
 
   useEffect(() => {
-    void window.filmora?.ttsStatus?.().then((next) => next && setStatus(next));
+    // Con su .catch: donde no hay voces -Android, de momento- esto rechaza, y
+    // sin coger el rechazo la propia ficha de voz tiraba un error a la página.
+    void window.filmora?.ttsStatus?.()
+      .then((next) => next && setStatus(next))
+      .catch(() => undefined);
     const offJob = window.filmora?.onTtsProgress?.((event) => {
       if (event.jobId === jobRef.current) setProgress(event.fraction);
     });

@@ -840,11 +840,35 @@ export default function App(): JSX.Element {
                     className={sideBySide ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'mt-1.5 flex min-h-0 flex-1 flex-col'}
                   >
                     <PanelSlot edge={sideBySide ? 'right' : 'bottom'} className="flex min-h-0 min-w-0 flex-1 flex-col">
-                      {phonePanel === 'timeline' ? <Timeline /> : phonePanel === 'media' ? <MediaLibrary /> : <Inspector />}
+                      {/*
+                        El mezclador, en el sitio del panel.
+
+                        En el teléfono no hay dónde acoplarlo: los dos sitios
+                        donde se pinta acoplado están dentro de ramas que aquí
+                        no se montan. El resultado era que «Mezclador» estaba en
+                        el menú de los tres puntos, se marcaba al tocarlo... y no
+                        pasaba nada. Ahora ocupa el panel, y tocar cualquier
+                        ficha lo cierra y devuelve lo que había debajo.
+                      */}
+                      {mixerOpen ? (
+                        <Mixer onClose={() => setMixerOpen(false)} />
+                      ) : phonePanel === 'timeline' ? (
+                        <Timeline />
+                      ) : phonePanel === 'media' ? (
+                        <MediaLibrary />
+                      ) : (
+                        <Inspector />
+                      )}
                     </PanelSlot>
                   </div>
                 </div>
-                <PhoneTabs active={phonePanel} onPick={setPhonePanel} />
+                <PhoneTabs
+                  active={phonePanel}
+                  onPick={(panel) => {
+                    setMixerOpen(false);
+                    setPhonePanel(panel);
+                  }}
+                />
               </>
             ) : (
             <>
