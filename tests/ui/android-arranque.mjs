@@ -198,9 +198,19 @@ app.whenReady().then(() => {
     // archivos del navegador, que en Android abre el del sistema, y el vídeo
     // decodificado por el propio WebView.
     mkdirSync(work, { recursive: true });
-    const video = join(work, 'prueba.mp4');
+    // Con sonido, y no sólo imagen: un vídeo mudo no tiene onda que dibujar, y
+    // con uno mudo la comprobación de la onda era un fallo inventado.
+    const video = join(work, 'prueba-sonora.mp4');
     if (!existsSync(video)) {
-      execFileSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30', '-t', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', video]);
+      execFileSync(ffmpeg, [
+        '-y', '-v', 'error',
+        '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30',
+        '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
+        '-t', '3',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '96k', '-shortest',
+        video,
+      ]);
     }
 
     // La biblioteca arranca plegada, y el selector vive dentro de ella: hasta
@@ -220,6 +230,50 @@ app.whenReady().then(() => {
       `${medio.nombre}: ${medio.ancho}x${medio.alto}, ${medio.segundos} s`,
     );
     check('y lo mide bien: el WebView lo decodifica solo', Math.abs(medio.segundos - 3) <= 0.2, `${medio.segundos} s de 3`);
+
+    /*
+      Y lo que se VE del corte: su tira de fotogramas y su onda.
+
+      Las dos las hace ffmpeg en el escritorio, por dos canales (`content:thumbs`
+      y `content:peaks`) que aquí se rechazan. Y el interruptor que decidía si
+      pedirlas miraba `typeof window.filmora.contentPeaks === 'function'`, que en
+      un puente hecho con un Proxy contesta que sí a todo: se pedían, se
+      rechazaban, y la línea de tiempo se quedaba en bloques de color liso.
+      Ahora la tira se saca en la propia página y la onda sale del buffer que la
+      reproducción descomprime de todas formas.
+    */
+    const mirarPintura = () =>
+      window.evaluate(() => {
+        const uri = window.__scfStore.getState().assets[0]?.uri;
+        const medios = window.__scfMediaStore?.getState();
+        const tira = uri ? medios?.filmstrips[uri] : undefined;
+        const onda = uri ? medios?.waveforms[uri] : undefined;
+        return {
+          fotogramas: tira?.index?.times?.length ?? 0,
+          ancho: tira?.index?.width ?? 0,
+          alto: tira?.index?.height ?? 0,
+          bytes: tira?.index?.data?.byteLength ?? 0,
+          buckets: onda?.bucketCount ?? 0,
+        };
+      });
+    // La onda la mide la reproducción al registrar el sonido, que tarda lo suyo:
+    // se espera a las dos cosas, no a la primera que llegue.
+    let pinta = null;
+    for (const fin = Date.now() + 90_000; Date.now() < fin; ) {
+      const d = await mirarPintura();
+      if (d.fotogramas > 0 && d.buckets > 0) {
+        pinta = d;
+        break;
+      }
+      await window.waitForTimeout(500);
+    }
+    check(
+      'el corte enseña lo que hay dentro: tira de fotogramas y onda, sin ffmpeg',
+      Boolean(pinta),
+      pinta
+        ? `${pinta.fotogramas} fotogramas de ${pinta.ancho}x${pinta.alto} (${Math.round(pinta.bytes / 1024)} kB), ${pinta.buckets} cubos de onda`
+        : 'no llegaron',
+    );
 
     // Y de ahí a la línea de tiempo, que es la otra mitad de «importar y
     // cortar»: se usa el mismo camino que un dedo, el «+» de la ficha, porque
@@ -280,8 +334,40 @@ app.whenReady().then(() => {
     await tarjetas.first().waitFor({ timeout: 30_000 });
     check('el proyecto está en los recientes después de cerrarla', (await tarjetas.count()) >= 1);
 
+    /*
+      Y se reabre **como un teléfono**: pantalla de teléfono y dedo de verdad.
+
+      Porque lo que apareció midiendo esto fue que al abrir un proyecto la
+      interfaz no contestaba a nada durante 600 a 1000 ms. La culpa era de la
+      transición de vista: el navegador enseña una foto de la página mientras
+      dura, y mientras tanto `elementFromPoint` contesta `html` porque dentro
+      no hay nada que tocar. Y la ventana no son los 480 ms de la animación -
+      captura, monta el editor entero y sólo entonces anima.
+
+      Con ratón eso sale gratis: la mano viaja. Un dedo ya está en el cristal y
+      toca en cuanto aparece la cosa, así que el primer toque en la ficha
+      «Medios» se perdía entero. Ahora con un dedo no hay transición.
+    */
+    const cdp = await app.context().newCDPSession(window);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await window.setViewportSize({ width: 390, height: 844 });
+    await window.waitForTimeout(300);
+
     await tarjetas.first().click({ force: true, timeout: 30_000 });
     await window.waitForSelector('[data-testid="preview-panel"]', { timeout: 30_000 });
+    // Sin un solo respiro: es justo lo que hace un dedo.
+    const alcanzable = await window.evaluate(() => {
+      const boton = document.querySelector('[data-testid="phone-tab-media"]');
+      if (!boton) return { error: 'no hay fichas de teléfono' };
+      const caja = boton.getBoundingClientRect();
+      const encima = document.elementFromPoint(Math.round(caja.left + caja.width / 2), Math.round(caja.top + caja.height / 2));
+      return { alcanza: encima === boton || boton.contains(encima), encima: encima?.tagName?.toLowerCase() ?? 'nada' };
+    });
+    check(
+      'y nada más abrirlo la interfaz ya contesta a un dedo, sin un segundo muerto',
+      !alcanzable.error && alcanzable.alcanza,
+      alcanzable.error ?? `encima del botón: ${alcanzable.encima}`,
+    );
     await window.waitForFunction(() => (window.__scfStore?.getState().assets.length ?? 0) > 0, null, { timeout: 30_000 });
     const vuelto = await window.evaluate(() => {
       const estado = window.__scfStore.getState();

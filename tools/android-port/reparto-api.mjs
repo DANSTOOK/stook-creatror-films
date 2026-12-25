@@ -23,12 +23,30 @@ const preload = readFileSync(root + 'src/main/preload.ts', 'utf8');
 const canales = JSON.parse(readFileSync(root + 'docs/android-ipc-inventory.json', 'utf8'));
 const montonDe = new Map(canales.map((c) => [c.clave, c.cubo]));
 
-// `  miembro: (lo que sea) => ... ipcRenderer.invoke|send|on(IPC.clave`
+/*
+  `  miembro: (lo que sea) => ... ipcRenderer.invoke|send|on(IPC.clave`
+
+  La llamada no siempre está en la misma línea que el nombre: cuando la firma
+  es larga, el preload la parte en dos. La primera versión de esto sólo miraba
+  la línea del nombre, y por eso **cuatro miembros se quedaron fuera del
+  reparto entero** - `projectsCreate`, `openProject`, `saveProjectAs` y
+  `resolveExportTarget` -, que es precisamente la clase de fallo que este
+  generador existe para evitar: el puente los daba por desconocidos
+  (monton 'ninguno') y la prueba de arranque sólo lo cazaba si el arranque los
+  llamaba. Ahora se mira hasta el siguiente miembro.
+*/
 const miembros = new Map();
-for (const linea of preload.split(/\r?\n/)) {
-  const m = /^\s{2}([a-zA-Z][a-zA-Z0-9]*):/.exec(linea);
+const lineasPreload = preload.split(/\r?\n/);
+for (let i = 0; i < lineasPreload.length; i += 1) {
+  const m = /^\s{2}([a-zA-Z][a-zA-Z0-9]*):/.exec(lineasPreload[i]);
   if (!m) continue;
-  const llamada = /ipcRenderer\.(invoke|send|on)\(\s*IPC\.([a-zA-Z][a-zA-Z0-9]*)/.exec(linea);
+  let llamada = null;
+  for (let j = i; j < lineasPreload.length; j += 1) {
+    // Hasta el siguiente miembro: lo que haya después ya no es de éste.
+    if (j > i && /^\s{2}[a-zA-Z][a-zA-Z0-9]*[:(]/.test(lineasPreload[j])) break;
+    llamada = /ipcRenderer\.(invoke|send|on)\(\s*IPC\.([a-zA-Z][a-zA-Z0-9]*)/.exec(lineasPreload[j]);
+    if (llamada) break;
+  }
   if (!llamada) continue;
   const [, forma, clave] = llamada;
   miembros.set(m[1], { forma, clave, monton: montonDe.get(clave) ?? 'nucleo' });

@@ -3,10 +3,20 @@ import type { MediaAsset } from '@shared/types';
 import { useMediaStore } from '@renderer/store/useMediaStore';
 import { useProjectStore } from '@renderer/store/useProjectStore';
 import { Filmstrip, parsePeaksFile, parseThumbsFile } from './clipContent';
+import { hasNativeBridge } from './importMedia';
+import { tiraEnPagina } from './pageClipContent';
 
-/** Whether the main process makes waveforms and filmstrips (it does under Electron). */
+/**
+ * Whether the main process makes waveforms and filmstrips (it does under Electron).
+ *
+ * The native check is not decoration. The Android bridge is a Proxy, so every
+ * member of it is a function - `typeof window.filmora.contentPeaks` answered
+ * 'function' there too, and both calls were then rejected. What that cost was
+ * a timeline of flat coloured blocks: no picture of what is in a clip, no wave
+ * to show where someone speaks. The page makes both itself now.
+ */
 export const mainMakesClipContent = (): boolean =>
-  typeof window !== 'undefined' && typeof window.filmora?.contentPeaks === 'function';
+  hasNativeBridge() && typeof window.filmora?.contentPeaks === 'function';
 
 async function readArrayBuffer(url: string): Promise<ArrayBuffer | null> {
   try {
@@ -30,7 +40,30 @@ export function useClipContent(): void {
   const requested = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!mainMakesClipContent()) return;
+    // En la página no hace falta `sourcePath`: se mide el propio `uri`, que es
+    // lo que el corte ya está reproduciendo.
+    if (!mainMakesClipContent()) {
+      for (const asset of assets.filter((a) => !a.missing && a.uri && !requested.current.has(a.uri))) {
+        requested.current.add(asset.uri);
+        const { uri } = asset;
+        const seconds = asset.durationSeconds ?? 0;
+        // La onda NO se mide aquí: donde no hay proceso principal ya la saca la
+        // reproducción del mismo buffer que descomprime de todas formas
+        // (useAudioPlayback, `peaksHere`). Medirla otra vez era descomprimir
+        // cada sonido dos veces, que es justo lo que ese camino evita.
+        if (asset.kind !== 'audio') {
+          void tiraEnPagina(uri, asset.kind === 'image' ? 'image' : 'video', seconds)
+            .then((index) => {
+              if (index) {
+                useMediaStore.getState().setFilmstrip(uri, new Filmstrip(index, () => useMediaStore.getState().contentChanged()));
+              }
+            })
+            .catch(() => undefined);
+        }
+      }
+      return;
+    }
+
     const wanted = (asset: MediaAsset): boolean => !asset.missing && Boolean(asset.sourcePath) && !requested.current.has(asset.uri);
 
     for (const asset of assets.filter(wanted)) {
