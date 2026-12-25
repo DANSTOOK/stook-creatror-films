@@ -4,7 +4,9 @@ import { notify } from '@renderer/notifications/notifications';
 import { t } from '@renderer/i18n';
 import { useProjectStore } from '@renderer/store/useProjectStore';
 import { errorText } from '@renderer/errorText';
-import { classifyFile, hasNativeBridge } from './importMedia';
+import { ACCEPT_ATTRIBUTE, classifyFile, hasNativeBridge, mimeForFile } from './importMedia';
+import { canStoreMedia, storeMedia } from './pageStore';
+import { elegirFichero } from './pickFile';
 
 /**
  * Relinking: pointing a clip whose file went missing at where the file is now.
@@ -45,11 +47,49 @@ export const useRelinkPrompt = create<RelinkPromptState>((set, get) => ({
   },
 }));
 
-export const canRelink = (): boolean => hasNativeBridge() && typeof window.filmora.relinkPick === 'function';
+/**
+ * Whether a missing file can be pointed at where it is now.
+ *
+ * Two ways, and the phone's is the one that matters most: there, every file the
+ * project refers to is a copy the app keeps (pageStore), so a project that
+ * arrived from somewhere else opens with everything missing and this is the
+ * only way out of it. The native dialog is the desktop's.
+ */
+export const canRelink = (): boolean =>
+  (hasNativeBridge() && typeof window.filmora.relinkPick === 'function') || canStoreMedia();
+
+/**
+ * Relink in the page: the system picker, and a fresh copy kept.
+ *
+ * One file at a time, which is the honest limit rather than a missing feature:
+ * the desktop offers the others found beside the one chosen, and here there is
+ * no "beside" - the picker hands over bytes and a name, never a folder.
+ */
+async function relinkInPage(asset: MediaAsset): Promise<number> {
+  const file = await elegirFichero(ACCEPT_ATTRIBUTE);
+  if (!file) return 0;
+
+  if (classifyFile(file.name) !== asset.kind) {
+    notify(t('notify.relinkWrongKind', { name: file.name, kind: t(`kind.${asset.kind}` as 'kind.video') }), 'error');
+    return 0;
+  }
+
+  try {
+    const blob = file.type ? file : new Blob([await file.arrayBuffer()], { type: mimeForFile(file.name) });
+    const sourcePath = await storeMedia(file.name, blob);
+    useProjectStore.getState().relinkAssets([{ assetId: asset.id, sourcePath, uri: URL.createObjectURL(blob) }]);
+    notify(t('notify.relinked', { name: file.name }), 'success');
+    return 1;
+  } catch (error) {
+    notify(t('notify.relinkFailed', { name: asset.name, detail: errorText(error) }), 'error');
+    return 0;
+  }
+}
 
 /** Relink one missing asset, and offer the others found beside it. Resolves to how many were relinked. */
 export async function relinkMissing(asset: MediaAsset): Promise<number> {
   if (!canRelink()) return 0;
+  if (!hasNativeBridge()) return relinkInPage(asset);
   const bridge = window.filmora;
   const path = await bridge.relinkPick?.(asset.name, asset.sourcePath, asset.kind);
   if (!path) return 0;

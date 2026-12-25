@@ -21,6 +21,8 @@
  */
 
 import type { ExportSettings } from '@shared/types';
+import { t } from '@renderer/i18n';
+import { notify } from '@renderer/notifications/notifications';
 import {
   aAvcc,
   cabeceraMdat,
@@ -81,6 +83,8 @@ export interface Entregado {
 }
 
 let ultimo: Entregado | null = null;
+/** Los bytes del último, para volver a ofrecerlo sin renderizar otra vez. */
+let ultimoBlob: Blob | null = null;
 export const ultimaExportacion = (): Entregado | null => ultimo;
 
 async function carpeta(): Promise<FileSystemDirectoryHandle | null> {
@@ -195,24 +199,36 @@ async function codificarSonido(
  * elige la carpeta y el sistema da permiso sólo para ese sitio. Tauri lo
  * ofrece con sus complementos de diálogo y de ficheros, y se les llama por el
  * puente que Tauri inyecta siempre, sin necesidad de añadir paquetes de npm al
- * pintor. Si no están, se devuelve null y el fichero se queda guardado dentro.
+ * pintor.
+ *
+ * **Distingue tres finales, porque antes los tres eran `null`.** Guardado,
+ * cancelado por el usuario, o fallado - y en el tercero decía exactamente lo
+ * mismo que en los otros dos: nada. El vídeo quedaba escrito dentro de la
+ * aplicación, invisible, y el usuario se quedaba mirando «Exportación
+ * terminada» sin un fichero en el teléfono ni una razón.
  */
-async function sacarDelWebView(nombre: string, datos: Blob): Promise<string | null> {
+interface Entrega {
+  destino: string | null;
+  cancelada: boolean;
+  fallo: string | null;
+}
+
+async function sacarDelWebView(nombre: string, datos: Blob): Promise<Entrega> {
   const tauri = (globalThis as { __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: unknown, opciones?: unknown) => Promise<unknown> } })
     .__TAURI_INTERNALS__;
-  if (!tauri?.invoke) return null;
+  if (!tauri?.invoke) return { destino: null, cancelada: false, fallo: 'no hay puente de Tauri en esta página' };
   try {
     const destino = (await tauri.invoke('plugin:dialog|save', {
       options: { defaultPath: nombre, filters: [{ name: 'Vídeo MP4', extensions: ['mp4'] }] },
     })) as string | null;
-    if (!destino) return null;
+    if (!destino) return { destino: null, cancelada: true, fallo: null };
     const bytes = new Uint8Array(await datos.arrayBuffer());
     await tauri.invoke('plugin:fs|write_file', bytes, {
       headers: { path: encodeURIComponent(destino) },
     });
-    return destino;
-  } catch {
-    return null;
+    return { destino, cancelada: false, fallo: null };
+  } catch (error) {
+    return { destino: null, cancelada: false, fallo: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -427,8 +443,17 @@ export function exportarEnLaPagina(): Record<string, unknown> {
         // lo mismo dividido por los fotogramas por segundo del proyecto).
         factorTiempoReal: segundos > 0 ? fotogramas / ajustes.fps / segundos : 0,
         url: URL.createObjectURL(blob),
-        enElTelefono: await sacarDelWebView(trabajo.nombre, blob),
+        enElTelefono: null,
       };
+      ultimoBlob = blob;
+
+      // Y dónde quedó, dicho: guardado donde el usuario eligió, o dentro de la
+      // aplicación, con el botón del propio diálogo para sacarlo.
+      const entrega = await sacarDelWebView(trabajo.nombre, blob);
+      ultimo.enElTelefono = entrega.destino;
+      if (entrega.destino) notify(t('export.savedTo', { path: entrega.destino }), 'success');
+      else if (entrega.cancelada) notify(t('export.keptInApp'), 'info');
+      else notify(t('export.couldNotSave', { detail: entrega.fallo ?? '' }), 'warning');
       (globalThis as { __scfExportacion?: Entregado | null }).__scfExportacion = ultimo;
     },
 
@@ -442,9 +467,27 @@ export function exportarEnLaPagina(): Record<string, unknown> {
       await dir?.removeEntry(trabajo.nombre).catch(() => undefined);
     },
 
-    // Enseñarlo y reproducirlo: no hay explorador de ficheros que abrir, pero
-    // el propio WebView sabe reproducir lo que acaba de escribir.
-    showExportInFolder: async (): Promise<void> => {},
+    /*
+      «Mostrar en la carpeta», que en un teléfono es «guardarlo en el teléfono».
+
+      No hay explorador de ficheros que abrir, así que este botón no hacía
+      nada: se quedaba de adorno justo donde el usuario busca su vídeo. Ahora
+      vuelve a abrir el selector del sistema con el último exportado, que es
+      para lo que de verdad sirve aquí - y es la segunda oportunidad cuando el
+      primer intento se canceló o falló. Si no se puede, lo dice en vez de
+      tragárselo: el diálogo de exportación enseña el error de esta llamada.
+    */
+    showExportInFolder: async (): Promise<void> => {
+      if (!ultimo || !ultimoBlob) throw new Error(t('export.nothingToSave'));
+      const entrega = await sacarDelWebView(ultimo.nombre, ultimoBlob);
+      if (entrega.destino) {
+        ultimo.enElTelefono = entrega.destino;
+        notify(t('export.savedTo', { path: entrega.destino }), 'success');
+        return;
+      }
+      if (entrega.cancelada) return;
+      throw new Error(t('export.couldNotSave', { detail: entrega.fallo ?? '' }));
+    },
     playExport: async (): Promise<void> => {
       if (ultimo) globalThis.open?.(ultimo.url, '_blank');
     },

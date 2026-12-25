@@ -5,6 +5,7 @@ import {
   CircleCheck,
   Clapperboard,
   Crop,
+  Download,
   Film,
   FolderOpen,
   Loader2,
@@ -15,6 +16,7 @@ import {
   Music2,
   ListPlus,
 } from 'lucide-react';
+import { hasNativeBridge } from '@renderer/media/importMedia';
 import { ExportQueueList } from './ExportQueueList';
 import { useExportQueue, type ExportSource, type QueuedExport } from '@renderer/export/queue';
 import type {
@@ -1438,7 +1440,8 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
               data-testid="export-more"
               aria-expanded={moreOpen}
               aria-controls="export-settings"
-              className="mb-3 flex w-full items-center gap-2 rounded-lg border border-panel-700 bg-panel-950 px-3 py-2 text-left hover:border-panel-600"
+              /* h-control: con un dedo son 44 px, no los 33 que medía. */
+              className="h-control mb-3 flex w-full items-center gap-2 rounded-lg border border-panel-700 bg-panel-950 px-3 py-2 text-left hover:border-panel-600"
               onClick={() => setMoreOpen(!moreOpen)}
             >
               <ChevronRight size={14} className={`shrink-0 text-slate-400 transition-transform ${moreOpen ? 'rotate-90' : ''}`} />
@@ -1628,7 +1631,8 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                       aria-checked={audioKind === kind}
                       data-testid={`export-audio-${kind}`}
                       disabled={running}
-                      className={`flex-1 rounded-[4px] py-1 text-2xs font-medium ${audioKind === kind ? 'bg-panel-600 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
+                      /* h-control-dense: 24 px con ratón, 40 con un dedo. Medían 23. */
+                      className={`h-control-dense flex-1 rounded-[4px] py-1 text-2xs font-medium ${audioKind === kind ? 'bg-panel-600 text-slate-100' : 'text-slate-400 hover:text-slate-200'}`}
                       onClick={() => setAudioKind(kind)}
                     >
                       {kind.toUpperCase()}
@@ -1710,7 +1714,8 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                       but opens by itself when it is on, so a setting in force is
                       never hidden. */}
                   <details className="rounded border border-panel-700 bg-panel-900 p-2" open={settings.pixelArtScaling || undefined}>
-                    <summary className="cursor-pointer select-none text-xs text-slate-300">{t('export.advanced')}</summary>
+                    {/* Un <summary> es el mando que abre su sección, y como tal se mide. */}
+                    <summary className="h-control flex cursor-pointer select-none items-center text-xs text-slate-300">{t('export.advanced')}</summary>
                     <div className="mt-2 space-y-1">
                       <label className="flex items-center gap-2 text-xs text-slate-300">
                         <input
@@ -1775,7 +1780,7 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                 {/* Rarely changed, so it stays folded; the summary still says what will render. */}
                 <details className="rounded border border-panel-700 bg-panel-950 p-3" open={restartPending || undefined}>
                   {/* What will render stays readable with the section folded. */}
-                  <summary className="flex cursor-pointer select-none items-center justify-between gap-2">
+                  <summary className="h-control flex cursor-pointer select-none items-center justify-between gap-2">
                     <span className="field-label">{t('export.sectionHardware')}</span>
                     <span className="truncate text-2xs text-slate-300">
                       {t('export.thisRender')} <span className="text-slate-100">{gpu === null ? t('export.testing') : plan.label}</span>
@@ -1942,13 +1947,20 @@ function ExportResult({
       </dl>
 
       <div className="flex flex-wrap gap-2">
+        {/*
+            Donde no hay carpetas que enseñar, este botón es el que saca el
+            vídeo del aparato: abre el selector del sistema con lo recién
+            exportado. Era el mismo botón diciendo «Mostrar en la carpeta» y
+            sin hacer nada, justo donde el usuario va a buscar su vídeo.
+        */}
         <button
           type="button"
-          className="tool-button bg-success px-4 font-semibold text-panel-950 hover:bg-success-hover hover:text-panel-950"
+          data-testid="export-show-in-folder"
+          className="tool-button h-control bg-success px-4 font-semibold text-panel-950 hover:bg-success-hover hover:text-panel-950"
           onClick={onShowInFolder}
         >
-          <FolderOpen size={14} />
-          {t('export.showInFolder')}
+          {hasNativeBridge() ? <FolderOpen size={14} /> : <Download size={14} />}
+          {t(hasNativeBridge() ? 'export.showInFolder' : 'export.saveToDevice')}
         </button>
         {result.playable && (
           <button type="button" className="tool-button border border-panel-600 px-4" onClick={onPlay}>

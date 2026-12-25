@@ -1,6 +1,10 @@
 /**
  * Pedirle un fichero al sistema sin diálogo nativo.
  *
+ * Vive en el pintor y no en `src/android` porque lo usan los dos lados de la
+ * misma carencia: abrir un proyecto (src/android/proyectos.ts) y volver a
+ * vincular un medio que no está (src/renderer/media/relink.ts).
+ *
  * En el escritorio esto es `dialog.showOpenDialog` del proceso principal. En
  * Android no hay proceso principal, pero sí hay un selector de ficheros: el del
  * propio sistema, que es el que abre un `<input type="file">` del WebView. Es

@@ -22,7 +22,7 @@
  */
 
 import type { ProjectBackup, ProjectRecovery, RecentProject, RecentProjectInput } from '@shared/types/ipc';
-import { elegirFichero } from './elegir';
+import { elegirFichero } from '@renderer/media/pickFile';
 
 /** La carpeta, tal como se le enseña al usuario. */
 export const CARPETA = 'Proyectos del teléfono';

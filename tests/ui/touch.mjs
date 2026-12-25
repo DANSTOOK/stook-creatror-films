@@ -618,6 +618,51 @@ async function main() {
       !girar.error && girar.contestaEnSuCentro && girar.zona.ancho >= 24 && girar.zona.alto >= 24,
       girar.error ?? `centro: ${girar.contestaEnSuCentro}, zona ${girar.zona.ancho}x${girar.zona.alto}px`);
 
+    /* 16. Todo el diálogo de exportación, mando por mando -------------------------------- */
+    console.log('16. every control in the export dialog, under a finger');
+    /*
+      El botón que despliega los ajustes medía 33 px.
+
+      Lo encontró una sonda a mano en el teléfono, no esta batería: la
+      comprobación 9 mide los `.tool-button`, y ése no lo es - es un
+      desplegable con su propio `py-2`. O sea que la regla «44 px con un dedo»
+      estaba escrita en el sistema de diseño y había mandos que no la cumplían
+      porque nadie los medía. Esto los mide todos, los del diálogo más largo
+      que tiene la aplicación, y así el siguiente que se escriba corto sale
+      aquí y no en una sonda de madrugada.
+    */
+    await window.setViewportSize({ width: 390, height: 844 });
+    await window.waitForTimeout(250);
+    await window.getByRole('button', { name: 'Export', exact: true }).click({ timeout: 30_000 }).catch(() => undefined);
+    const dialogoExport = window.getByRole('dialog', { name: 'Export' });
+    const abierto = await dialogoExport.waitFor({ timeout: 20_000 }).then(() => true, () => false);
+    // Desplegado: los ajustes de dentro son la mitad de los mandos.
+    await window.getByTestId('export-more').click({ timeout: 10_000 }).catch(() => undefined);
+    await window.waitForTimeout(400);
+    const mandos = await window.evaluate(() => {
+      const dialogo = document.querySelector('[role="dialog"]');
+      if (!dialogo) return { error: 'el diálogo no está' };
+      const cortos = [];
+      let contados = 0;
+      for (const el of dialogo.querySelectorAll('button, select, input, [role="radio"], [role="tab"], summary')) {
+        const caja = el.getBoundingClientRect();
+        // Lo que no se ve no se toca: ni lo oculto ni las casillas que llevan
+        // su propia etiqueta grande alrededor.
+        if (caja.width < 1 || caja.height < 1) continue;
+        if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'range') continue;
+        contados += 1;
+        if (caja.height < 40) {
+          cortos.push(`${el.dataset.testid ?? el.getAttribute('aria-label') ?? el.tagName.toLowerCase()}:${Math.round(caja.height)}`);
+        }
+      }
+      return { contados, cortos };
+    });
+    check('every control in the export dialog is tall enough for a finger',
+      abierto && !mandos.error && (mandos.cortos?.length ?? 1) === 0,
+      mandos.error ?? `${mandos.contados} mandos medidos${mandos.cortos.length ? `; cortos: ${mandos.cortos.slice(0, 8).join(', ')}` : ''}`);
+    await window.keyboard.press('Escape').catch(() => undefined);
+    await window.waitForTimeout(250);
+
     check('no errors on the page', issues.length === 0, issues.slice(0, 3).join(' | '));
   } finally {
     await app.close().catch(() => undefined);
