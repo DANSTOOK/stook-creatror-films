@@ -345,6 +345,7 @@ export const es: Messages = {
   'import.unsupported': 'Tipo de archivo no admitido',
   'export.gifNotHere': 'Un GIF necesita decodificar el vídeo y construir una paleta, y eso todavía no se hace en el aparato. Exportar en MP4 sí funciona.',
   'export.noAudioEncoder': 'Este aparato no le ofrece a la página ningún codificador de sonido, así que no se puede comprimir. En WAV sí sale.',
+  'export.cameOutMute': 'El vídeo está hecho, pero ha salido sin sonido: este aparato no ha querido comprimir la mezcla a ninguna calidad de las que la página puede pedir.',
   'export.audioM4a': 'En un navegador no hay codificador de MP3; el M4A (AAC) es con lo que comprime este aparato, al mismo tamaño.',
   'export.savedTo': 'Guardado en {path}',
   'export.keptInApp': 'El vídeo está terminado y guardado dentro de la aplicación. Sácalo al aparato con el botón del resultado.',

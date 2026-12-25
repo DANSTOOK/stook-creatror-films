@@ -346,6 +346,7 @@ export const en = {
   'import.unsupported': 'Unsupported file type',
   'export.gifNotHere': 'A GIF needs the video decoded and a palette built, which this build cannot do on the device yet. The MP4 export works.',
   'export.noAudioEncoder': 'This device offers the page no audio encoder, so the sound cannot be compressed. WAV works.',
+  'export.cameOutMute': 'The video is finished, but it came out with no sound: this device would not compress the mix at any bitrate the page can ask for.',
   'export.audioM4a': 'There is no MP3 encoder in a browser; M4A (AAC) is what this device compresses with, at the same size.',
   'export.savedTo': 'Saved to {path}',
   'export.keptInApp': 'The video is finished and kept inside the app. Save it to the device with the button on the result.',

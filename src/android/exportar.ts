@@ -109,6 +109,44 @@ async function escribir(trabajo: Trabajo, datos: Uint8Array<ArrayBuffer>): Promi
 }
 
 /**
+ * Los bitrates que se prueban, en orden, hasta que uno entre.
+ *
+ * Esto no es un gusto: es que los codificadores de AAC del sistema aceptan una
+ * lista corta y cerrada. El de Windows (Media Foundation, que es el que hay
+ * debajo de WebCodecs aquí) sólo admite 96, 128, 160 y 192 kbps a 48 kHz, y el
+ * aplicativo pedía 256 para estéreo (recommendedAudioBitrateKbps), así que
+ * `isConfigSupported` contestaba que no y **el vídeo salía mudo sin decir una
+ * palabra**. Medido: el MP4 exportado en la página no traía pista de sonido
+ * ninguna.
+ */
+const BITRATES = [192, 160, 128, 96];
+
+/**
+ * La primera configuración de AAC que el aparato acepte.
+ *
+ * Se pide primero la que quiere el proyecto, y si no entra se baja por la
+ * escalera. Un MediaCodec de Android admite más que el de Windows, así que esto
+ * no rebaja a nadie: sólo deja de rendirse cuando el primer intento no vale.
+ */
+async function negociarSonido(mezcla: Mezcla, bitrate: number): Promise<AudioEncoderConfig | null> {
+  const pedidos = [...new Set([Math.max(32, Math.round(bitrate)), ...BITRATES])];
+  for (const kbps of pedidos) {
+    const configuracion: AudioEncoderConfig = {
+      codec: 'mp4a.40.2',
+      sampleRate: mezcla.muestreo,
+      numberOfChannels: mezcla.canales,
+      bitrate: kbps * 1000,
+    };
+    try {
+      if ((await AudioEncoder.isConfigSupported(configuracion)).supported) return configuracion;
+    } catch {
+      // Una configuración que ni se puede preguntar no es la buena.
+    }
+  }
+  return null;
+}
+
+/**
  * El sonido de la mezcla, codificado en AAC.
  *
  * Se hace al final y de una vez: un minuto de estéreo a 48 kHz son 23 MB de
@@ -121,19 +159,8 @@ async function codificarSonido(
   bitrate: number,
 ): Promise<{ trozos: Uint8Array<ArrayBuffer>[]; duraciones: number[]; config: Uint8Array<ArrayBuffer> } | null> {
   if (typeof AudioEncoder === 'undefined' || mezcla.trozos.length === 0) return null;
-  const codec = 'mp4a.40.2';
-  const configuracion: AudioEncoderConfig = {
-    codec,
-    sampleRate: mezcla.muestreo,
-    numberOfChannels: mezcla.canales,
-    bitrate: Math.max(32000, bitrate * 1000),
-  };
-  try {
-    const soporte = await AudioEncoder.isConfigSupported(configuracion);
-    if (!soporte.supported) return null;
-  } catch {
-    return null;
-  }
+  const configuracion = await negociarSonido(mezcla, bitrate);
+  if (!configuracion) return null;
 
   const trozos: Uint8Array<ArrayBuffer>[] = [];
   const duraciones: number[] = [];
@@ -314,24 +341,41 @@ interface Entrega {
   destino: string | null;
   cancelada: boolean;
   fallo: string | null;
+  /**
+   * Que aquí no hay selector del sistema siquiera.
+   *
+   * No es lo mismo que uno que falla: en un navegador de escritorio -y en las
+   * pruebas- no hay Tauri debajo, y eso no es una avería que contar, es que el
+   * fichero se queda dentro de la aplicación y ya está. Contándolo como fallo
+   * salía un aviso con el texto crudo de un Error, en español, dentro de una
+   * interfaz en inglés.
+   */
+  sinSelector: boolean;
 }
 
 async function sacarDelWebView(nombre: string, datos: Blob): Promise<Entrega> {
   const tauri = (globalThis as { __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: unknown, opciones?: unknown) => Promise<unknown> } })
     .__TAURI_INTERNALS__;
-  if (!tauri?.invoke) return { destino: null, cancelada: false, fallo: 'no hay puente de Tauri en esta página' };
+  if (!tauri?.invoke) return { destino: null, cancelada: false, fallo: null, sinSelector: true };
   try {
     const destino = (await tauri.invoke('plugin:dialog|save', {
-      options: { defaultPath: nombre, filters: [{ name: 'Vídeo MP4', extensions: ['mp4'] }] },
+      // El nombre del filtro lo pinta el sistema, y aquí no hay a qué idioma
+      // atenerse: «MP4» se lee igual en todos.
+      options: { defaultPath: nombre, filters: [{ name: 'MP4', extensions: ['mp4'] }] },
     })) as string | null;
-    if (!destino) return { destino: null, cancelada: true, fallo: null };
+    if (!destino) return { destino: null, cancelada: true, fallo: null, sinSelector: false };
     const bytes = new Uint8Array(await datos.arrayBuffer());
     await tauri.invoke('plugin:fs|write_file', bytes, {
       headers: { path: encodeURIComponent(destino) },
     });
-    return { destino, cancelada: false, fallo: null };
+    return { destino, cancelada: false, fallo: null, sinSelector: false };
   } catch (error) {
-    return { destino: null, cancelada: false, fallo: error instanceof Error ? error.message : String(error) };
+    return {
+      destino: null,
+      cancelada: false,
+      fallo: error instanceof Error ? error.message : String(error),
+      sinSelector: false,
+    };
   }
 }
 
@@ -377,7 +421,7 @@ async function entregar(
   const entrega = await sacarDelWebView(nombre, blob);
   ultimo.enElTelefono = entrega.destino;
   if (entrega.destino) notify(t('export.savedTo', { path: entrega.destino }), 'success');
-  else if (entrega.cancelada) notify(t('export.keptInApp'), 'info');
+  else if (entrega.cancelada || entrega.sinSelector) notify(t('export.keptInApp'), 'info');
   else notify(t('export.couldNotSave', { detail: entrega.fallo ?? '' }), 'warning');
 
   return ultimo;
@@ -594,6 +638,9 @@ export function exportarEnLaPagina(): Record<string, unknown> {
           mezcla.canales = ajustes.audioRawFormat.channels;
         }
         const aac = await codificarSonido(mezcla, ajustes.audioBitrateKbps ?? 192);
+        // Un vídeo mudo sin avisar es lo peor de los dos mundos: el trabajo
+        // sale, pero sin la mitad que se oye, y nadie lo sabe hasta abrirlo.
+        if (!aac) notify(t('export.cameOutMute'), 'warning');
         if (aac) {
           const muestras: Muestra[] = [];
           for (let i = 0; i < aac.trozos.length; i += 1) {

@@ -150,6 +150,72 @@ describe('exportDeliver en la página', () => {
     ).rejects.toThrow();
   });
 
+  /*
+    El codificador de AAC del sistema admite una lista corta y cerrada de
+    calidades. El de Windows -Media Foundation, que es lo que hay debajo de
+    WebCodecs allí- sólo acepta 96, 128, 160 y 192 kbps a 48 kHz, y el
+    aplicativo pedía 256 para estéreo (recommendedAudioBitrateKbps). Resultado
+    medido en el empaquetado de Android: `isConfigSupported` contestaba que no,
+    `codificarSonido` devolvía null y **el MP4 salía sin pista de sonido, sin
+    decir una palabra**.
+  */
+  it('baja la calidad hasta una que el aparato acepte en vez de salir mudo', async () => {
+    const pedidas: number[] = [];
+    class CodificadorFalso {
+      static async isConfigSupported(config: { bitrate: number }): Promise<{ supported: boolean }> {
+        pedidas.push(config.bitrate);
+        // Un aparato tacaño: de 128 kbps no pasa.
+        return { supported: config.bitrate <= 128_000 };
+      }
+
+      encodeQueueSize = 0;
+      private readonly salida: (trozo: unknown, meta: unknown) => void;
+      constructor(opciones: { output: (trozo: unknown, meta: unknown) => void; error: (e: unknown) => void }) {
+        this.salida = opciones.output;
+      }
+      configure(): void {}
+      encode(): void {
+        this.salida(
+          {
+            byteLength: 4,
+            duration: (1024 / 48_000) * 1e6,
+            copyTo: (destino: Uint8Array) => destino.set([1, 2, 3, 4]),
+          },
+          { decoderConfig: { description: new Uint8Array([0x12, 0x10]) } },
+        );
+      }
+      async flush(): Promise<void> {}
+      close(): void {}
+    }
+    vi.stubGlobal('AudioEncoder', CodificadorFalso);
+    vi.stubGlobal('AudioData', class { constructor(_: unknown) {} });
+
+    const api = puente();
+    const clave = (await api.exportAudioOpen()) as string;
+    await (api.exportAudioAppend as unknown as (c: string, b: ArrayBuffer) => Promise<void>)(
+      clave,
+      new Float32Array(2048).buffer,
+    );
+    await (api.exportAudioClose as unknown as (c: string, d?: boolean) => Promise<void>)(clave, false);
+
+    const ruta = await (api.exportDeliver as unknown as (
+      a: string,
+      b: string,
+      c: string,
+      d: string,
+      e: object,
+    ) => Promise<string>)('Vídeos exportados', 'con-sonido', 'm4a', clave, {
+      sampleRate: 48_000,
+      channels: 2,
+    });
+
+    expect(ruta).toBe('Vídeos exportados/con-sonido.m4a');
+    // Pidió primero la de siempre y fue bajando hasta la que entraba: eso es
+    // la escalera. Antes se rendía en el primer «no» y el fichero salía mudo.
+    expect(pedidas[0]).toBe(192_000);
+    expect(pedidas).toContain(128_000);
+  });
+
   it('pedir comprimido donde no hay codificador falla con su razón, no en silencio', async () => {
     // En Node no hay `AudioEncoder`, que es justo el caso del aparato que no
     // ofrece AAC a la página.
