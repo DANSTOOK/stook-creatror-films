@@ -47,6 +47,7 @@ import { RelinkDialog } from './components/RelinkDialog/RelinkDialog';
 import { useAudioPlayback } from './hooks/useAudioPlayback';
 import { useClipContent } from './media/useClipContent';
 import { useMatteLookups } from './matting/mattes';
+import { pushBackLayer } from './layout/backStack';
 import { usePresence } from './hooks/usePresence';
 import { detachSelectionAudio, rejoinSelectionAudio, useEditorShortcuts, usePlaybackClock } from './hooks/useTransport';
 import {
@@ -351,6 +352,36 @@ export default function App(): JSX.Element {
   const projectPath = useSessionStore((state) => state.projectPath);
   const dirty = useIsDirty();
   const actions = useProjectActions();
+
+  /*
+    Atrás, con un proyecto abierto, salía de la aplicación.
+
+    En el teléfono no hay más que Atrás para volver: no hay barra de menú ni
+    botón del logo, y la flecha de la barra de arriba no existe en una ventana
+    de 390 px. Y Atrás, sin ningún menú ni diálogo abierto, no tenía a dónde ir:
+    wry lo manda al historial del WebView, esta página nunca navega, así que
+    cada Atrás era el último y se llevaba por delante la aplicación **con lo que
+    se estuviera editando**. Fue lo que se dijo: «al salirse al inicio parece que
+    no se guarda bien lo que lleva editando».
+
+    Así que el editor también sostiene una entrada: Atrás vuelve a la pantalla de
+    inicio, pasando por la pregunta de guardar como cualquier otra salida. Si se
+    cancela, se vuelve a poner la entrada - una entrada gastada y no repuesta
+    dejaría el siguiente Atrás contra la aplicación otra vez.
+
+    Sólo en el puerto: en el escritorio no hay Atrás que atender, y empujar
+    entradas al historial allí no arregla nada.
+  */
+  const [backAgain, setBackAgain] = useState(0);
+  useEffect(() => {
+    if (view !== 'editor' || hasNativeBridge()) return undefined;
+    return pushBackLayer(() => {
+      void actions.goHome().then((left) => {
+        if (!left) setBackAgain((n) => n + 1);
+      });
+    });
+  }, [view, actions, backAgain]);
+
 
   // Saving on a timer, so a crash or a closed laptop costs minutes rather
   // than an afternoon. Never while the renderer is taken: an export owns it.

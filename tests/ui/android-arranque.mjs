@@ -319,12 +319,62 @@ app.whenReady().then(() => {
       String(copia),
     );
 
+    /*
+      Antes de guardar a mano: que se guarde solo, que es de lo que vive un
+      editor de teléfono.
+
+      El guardado automático estaba **apagado entero en el teléfono**: su
+      guardia era «¿hay proceso principal?», así que ni a los cinco minutos ni
+      nunca. Y en el teléfono la aplicación no la cierra el usuario: la cierra
+      Android cuando necesita la memoria, sin preguntar.
+
+      Se comprueba lo que hace irse a segundo plano. La ventana de prueba no se
+      puede esconder -Chromium la da por visible aunque lo esté y este CDP no
+      deja forzarlo-, así que se llama al mismo camino por su nombre.
+    */
+    // Aquí el proyecto todavía no es un fichero -es «Proyecto en blanco»-, así
+    // que lo que toca no es escribirlo: es dejar la instantánea que la pantalla
+    // de inicio ofrece de vuelta la próxima vez. Nada se escribe donde el
+    // usuario no ha elegido.
+    const instantanea = await window.evaluate(async () => {
+      if (!window.__scfAutosave) return 'sin guardado automático';
+      await window.__scfAutosave.now();
+      await new Promise((listo) => window.setTimeout(listo, 800));
+      const guardada = await window.filmora.projectsRecoveryRead();
+      if (!guardada) return 'sin instantánea';
+      const doc = JSON.parse(guardada.contents);
+      return { nombre: guardada.name, cortes: Object.keys(doc.project?.clips ?? {}).length };
+    });
+    check(
+      'sin fichero todavía, irse a segundo plano deja la instantánea que se ofrece de vuelta',
+      typeof instantanea === 'object' && instantanea.cortes > 0,
+      typeof instantanea === 'string' ? instantanea : `«${instantanea.nombre}» con ${instantanea.cortes} corte`,
+    );
+
     // Guardar un proyecto en blanco: el pintor llama a `saveProjectAs`, que es
     // del montón `dialog:` y se rechazaba. Se podía trabajar una hora y no
     // había manera de guardar.
     await window.evaluate(() => window.dispatchEvent(new CustomEvent('scf:menu-command', { detail: 'save' })));
     const guardado = await esperarA(async () => (await window.filmora.projectsList()).length > 0);
     check('guardar un proyecto en blanco ya no se rechaza', guardado);
+
+    // Y ya con fichero, el mismo camino lo escribe: se añade otro corte como lo
+    // añadiría un dedo -por el «+» de la ficha de medios- y se vuelve a ir a
+    // segundo plano, sin tocar Guardar.
+    await window.getByTestId('asset-add').first().click({ force: true, timeout: 20_000 });
+    await window.waitForTimeout(900);
+    const escrito = await window.evaluate(async () => {
+      const cortes = Object.keys(window.__scfStore.getState().project.clips).length;
+      await window.__scfAutosave.now();
+      await new Promise((listo) => window.setTimeout(listo, 800));
+      const ficha = (await window.filmora.projectsList())[0] ?? null;
+      return { cortes, guardados: ficha?.clipCount ?? null };
+    });
+    check(
+      'y con fichero, lo escribe sin que nadie toque Guardar',
+      escrito.guardados === escrito.cortes && escrito.cortes > 1,
+      `${escrito.cortes} cortes en la línea, ${escrito.guardados} en el fichero`,
+    );
 
     // Y la prueba de verdad: recargar es cerrar la aplicación. Otra página,
     // otras URL, el `blob:` de antes ya no resuelve.
@@ -389,8 +439,8 @@ app.whenReady().then(() => {
     );
     check(
       'con una URL nueva, y el corte de la línea de tiempo apuntando a ella',
-      vuelto.uri.startsWith('blob:') && vuelto.cortes === 1 && vuelto.apunta,
-      `${vuelto.cortes} corte, apunta: ${vuelto.apunta}`,
+      vuelto.uri.startsWith('blob:') && vuelto.cortes >= 1 && vuelto.apunta,
+      `${vuelto.cortes} cortes, apunta: ${vuelto.apunta}`,
     );
 
     // Esto va al final a propósito: llama al puente él mismo, y si fuera

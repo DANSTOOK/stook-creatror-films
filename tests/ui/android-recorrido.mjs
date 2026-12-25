@@ -464,10 +464,43 @@ async function main() {
       window.__scfStore.getState().undo?.();
       window.__scfStore.getState().redo?.();
     }));
-    await paso('a casa', async () => {
-      await orden('home');
+    /*
+      Y a casa por donde se vuelve en un teléfono: Atrás.
+
+      No por el menú - eso es lo que probaba esto antes-, sino por el botón del
+      sistema, que es lo único que hay: en 390 px no hay barra de menú ni flecha
+      en la de arriba. Y Atrás, sin ningún menú ni diálogo abierto, no tenía a
+      dónde ir: wry lo manda al historial del WebView, esta página nunca navega,
+      así que cada Atrás era el último y se llevaba la aplicación por delante con
+      lo que hubiera sin guardar.
+    */
+    const vuelta = {};
+    await paso('a casa con Atrás', async () => {
+      // Algo sin guardar, para que tenga algo que preguntar.
+      await window.getByTestId('phone-tab-media').click({ force: true, timeout: 20_000 });
+      await window.waitForTimeout(500);
+      await window.getByTestId('asset-add').first().click({ force: true, timeout: 20_000 });
       await window.waitForTimeout(800);
+      await window.evaluate(() => window.history.back());
+      await window.waitForTimeout(1200);
+      vuelta.pregunta = await window.evaluate(() => Boolean(document.querySelector('[role="alertdialog"]')));
+      if (vuelta.pregunta) {
+        await medirAgarraderas('la pregunta de guardar', '[role="alertdialog"]');
+        await window.locator('[role="alertdialog"] button.button-primary').first().click({ force: true, timeout: 10_000 });
+        await window.waitForTimeout(2500);
+      }
+      vuelta.enCasa = await window.evaluate(() => Boolean(document.querySelector('[data-testid="home-create"]')));
+      vuelta.guardado = await window.evaluate(async () => {
+        const lista = await window.filmora.projectsList();
+        return lista.length > 0 ? lista[0].clipCount : null;
+      });
     });
+
+    check(
+      'Atrás no se lleva la aplicación: pregunta si guardar y vuelve al inicio con el trabajo escrito',
+      vuelta.pregunta === true && vuelta.enCasa === true && (vuelta.guardado ?? 0) > 0,
+      `pregunta: ${vuelta.pregunta}; en el inicio: ${vuelta.enCasa}; cortes en el fichero: ${vuelta.guardado}`,
+    );
 
     if (process.env.AGARRADERAS) console.log([...cortas.keys()].join('\n'));
     check(

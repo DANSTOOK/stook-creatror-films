@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { hasNativeBridge } from '@renderer/media/importMedia';
+import { canStoreProjects } from '@renderer/media/importMedia';
 import { t } from '@renderer/i18n';
 import { useProjectStore } from '@renderer/store/useProjectStore';
 import { documentIsDirty, useSessionStore } from '@renderer/store/useSessionStore';
@@ -80,7 +80,16 @@ export function useAutosave({ save, isBusy, report }: AutosaveHooks): void {
   const runningRef = useRef(false);
 
   useEffect(() => {
-    if (!hasNativeBridge()) return undefined;
+    /*
+      Donde haya dónde escribir, no sólo donde haya proceso principal.
+
+      Esta guardia era `hasNativeBridge()`, así que **en el teléfono no había
+      guardado automático ninguno**: ni a los cinco minutos ni nunca. Y en el
+      teléfono es donde más falta hace, porque allí la aplicación no la cierra
+      el usuario - la cierra Android cuando le hace falta la memoria, sin
+      preguntar y sin avisar.
+    */
+    if (!canStoreProjects()) return undefined;
 
     // A changed interval starts its own clock: switching from 15 minutes to 2
     // should not fire immediately because 13 minutes have already passed.
@@ -137,15 +146,43 @@ export function useAutosave({ save, isBusy, report }: AutosaveHooks): void {
     // the next decision is the one that would be made when the interval is up.
     (window as { __scfAutosave?: object }).__scfAutosave = {
       tick: () => tick(),
+      // Lo que hace irse a segundo plano, que en una ventana de prueba no se
+      // puede provocar: Chromium la da por visible aunque esté oculta y el CDP
+      // de esta versión no deja forzarlo. Así la batería prueba el mismo camino.
+      now: () => ahora(),
       due: () => {
         lastSaveRef.current = 0;
       },
       interval,
     };
 
+    /*
+      Y cuando la aplicación se va de la pantalla, sin esperar al reloj.
+
+      En un teléfono ése es el momento: se contesta una llamada, se mira otra
+      aplicación, y Android puede matar la de atrás cuando quiera. `pagehide`
+      es el último aviso que da un navegador y no siempre llega; `hidden` llega
+      siempre y llega antes. Se decide lo mismo que decidiría el reloj, con el
+      reloj puesto a cero: guardar si hay fichero, y si no, dejar la instantánea
+      que la próxima vez se ofrece de vuelta.
+    */
+    /** Guardar ya, como si la aplicación se fuera de la pantalla. */
+    const ahora = async (): Promise<void> => {
+      lastSaveRef.current = 0;
+      await tick();
+    };
+    const alIrse = (): void => {
+      if (document.visibilityState !== 'hidden') return;
+      void ahora();
+    };
+    document.addEventListener('visibilitychange', alIrse);
+    window.addEventListener('pagehide', alIrse);
+
     const timer = window.setInterval(() => void tick(), AUTOSAVE_TICK_MS);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', alIrse);
+      window.removeEventListener('pagehide', alIrse);
       delete (window as { __scfAutosave?: object }).__scfAutosave;
     };
   }, [interval, isBusy, report, save]);
