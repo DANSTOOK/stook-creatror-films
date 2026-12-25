@@ -59,6 +59,49 @@ async function main() {
     `<input type=file>` escondido, y una agarradera que no está en pantalla no
     la falla nadie.
   */
+  /*
+    Contenido que no se puede alcanzar.
+
+    El fallo de una pantalla de teléfono no es que algo se salga -el armazón de
+    la aplicación lleva `overflow: hidden` y lo recorta todo, comprobado con un
+    intruso de 600 px que no asomó ni un píxel-, es que lo recortado no se pueda
+    traer. Fue literalmente lo que se dijo de la pantalla de inicio: «para
+    cambiar el idioma en este modo aparece hasta abajo y no se puede mover».
+
+    Así que se busca lo contrario: cajas altas con contenido por debajo del
+    borde y `overflow-y` en `hidden`, que es contenido que no existe para quien
+    la usa. `scrollHeight > clientHeight` sigue siendo cierto bajo `hidden` -eso
+    ya engañó antes-, así que hay que mirar el estilo calculado y no el tamaño.
+
+    Sólo cajas de más de 80 px y con más de 24 escondidos: una fila de texto
+    recortada con puntos suspensivos también desborda, y ésa está bien.
+  */
+  const inalcanzable = new Map();
+  const mirarAlcance = async (donde) => {
+    const presos = await window.evaluate(() => {
+      const salida = [];
+      for (const e of document.querySelectorAll('body *')) {
+        const caja = e.getBoundingClientRect();
+        if (caja.height < 80) continue;
+        const escondido = e.scrollHeight - e.clientHeight;
+        if (escondido <= 24) continue;
+        const estilo = getComputedStyle(e);
+        if (!/hidden|clip/.test(estilo.overflowY)) continue;
+        // Lo que importa es que haya algo que tocar ahí abajo.
+        const sitios = e.querySelectorAll('button, input, select, summary, a[href], [role="tab"], [role="radio"], [role="option"]');
+        let perdidos = 0;
+        for (const s of sitios) {
+          const c = s.getBoundingClientRect();
+          if (c.height > 0 && c.top > caja.bottom - 2) perdidos += 1;
+        }
+        if (perdidos === 0) continue;
+        const nombre = e.dataset?.testid ?? (typeof e.className === 'string' ? e.className.split(' ')[0] : '') ?? e.tagName;
+        salida.push(String(nombre || e.tagName).slice(0, 28) + ': ' + perdidos + ' sin alcance, ' + escondido + 'px escondidos');
+      }
+      return salida;
+    });
+    for (const preso of presos) inalcanzable.set(donde + ' ' + preso, true);
+  };
   const cortas = new Map();
   const medirAgarraderas = async (donde, dentroDe) => {
     const flacas = await window.evaluate((selector) => {
@@ -86,6 +129,7 @@ async function main() {
       return salida;
     }, dentroDe ?? null);
     for (const flaca of flacas) cortas.set(donde + ' ' + flaca, true);
+    await mirarAlcance(donde);
   };
   try {
     const video = join(trabajo, 'fuente.mp4');
@@ -102,7 +146,10 @@ async function main() {
 
     await window.getByRole('heading', { name: /STOOK CREATOR FILMS/ }).waitFor({ timeout: 30_000 });
     // La pantalla de inicio es la primera que se toca y la que más veces se
-    // dijo que no respondía. Se mide entera antes de entrar a ningún proyecto.
+    // dijo que no respondía. Se mide entera antes de entrar a ningún proyecto,
+    // y con un respiro: midiéndola mientras las tarjetas todavía entran, una a
+    // medio camino sale recortada y se cuenta como contenido sin alcance.
+    await window.waitForTimeout(1200);
     await medirAgarraderas('inicio', null);
 
     /* 1. Las tres fichas del teléfono, que es toda la navegación que hay ------------------- */
@@ -298,6 +345,48 @@ async function main() {
         linea: mira('phone-tab-timeline'),
       };
     });
+    /*
+      Y de lado, los diálogos.
+
+      En un teléfono tumbado quedan 390 px de alto, y ahí es donde un diálogo
+      alto se sale por abajo: ya pasó con la exportación, que de pie se veía y
+      tumbada no. Que quepa no basta -tiene que poder recorrerse-, así que se
+      comprueban las dos cosas.
+    */
+    const tumbados = {};
+    for (const [nombre, abrir] of [
+      ['exportación', async () => window.getByTestId('titlebar-export').click({ force: true, timeout: 20_000 })],
+      ['ajustes', async () => orden('projectSettings')],
+    ]) {
+      await paso('de lado: ' + nombre, async () => {
+        await abrir();
+        await window.waitForTimeout(900);
+        tumbados[nombre] = await window.evaluate(() => {
+          const d = document.querySelector('[role="dialog"]');
+          if (!d) return 'no se abre';
+          const caja = d.getBoundingClientRect();
+          if (caja.bottom > window.innerHeight + 2 || caja.top < -2) return 'se sale por ' + Math.round(caja.bottom - window.innerHeight) + 'px';
+          // Lo que se sale por dentro tiene que poder recorrerse.
+          const recorrible = [d, ...d.querySelectorAll('*')].some((e) => {
+            const estilo = getComputedStyle(e);
+            return e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(estilo.overflowY);
+          });
+          const sobra = [d, ...d.querySelectorAll('*')].some((e) => {
+            const estilo = getComputedStyle(e);
+            return e.scrollHeight > e.clientHeight + 4 && estilo.overflowY === 'hidden';
+          });
+          return sobra && !recorrible ? 'tiene algo dentro que no se puede recorrer' : 'bien';
+        });
+        await window.keyboard.press('Escape');
+        await window.waitForTimeout(400);
+      });
+    }
+    check(
+      'y de lado los diálogos caben y se pueden recorrer',
+      Object.values(tumbados).every((v) => v === 'bien'),
+      Object.entries(tumbados).map(([k, v]) => k + ': ' + v).join('; '),
+    );
+
     check(
       'y de lado siguen ahí y se pueden tocar: exportar y las fichas',
       Object.values(deLado).every((v) => v === 'bien'),
@@ -324,6 +413,12 @@ async function main() {
       'ninguna agarradera del teléfono baja de 40 px, en ninguna parada',
       cortas.size === 0,
       cortas.size ? [...cortas.keys()].slice(0, 8).join(', ') + (cortas.size > 8 ? ' (y ' + (cortas.size - 8) + ' más)' : '') : 'todas de 40 px o más',
+    );
+
+    check(
+      'y en ninguna parada queda algo que tocar fuera de alcance',
+      inalcanzable.size === 0,
+      inalcanzable.size ? [...inalcanzable.keys()].slice(0, 5).join(' | ') : 'todo alcanzable',
     );
 
     check('ningún paso del recorrido se tropieza', tropiezos.length === 0, tropiezos.slice(0, 3).join(' | '));

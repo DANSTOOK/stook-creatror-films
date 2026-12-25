@@ -1093,19 +1093,38 @@
 
       Not the phone's three bottom tabs: those fit, and they are spread across
       the whole width on purpose.
+
+      Y NO las verticales, que es lo que esta regla se llevó por delante.
+
+      El carril de la biblioteca es un `tablist` vertical: once fichas una
+      debajo de otra, con sus clases diciendo `overflow-y-auto`. Esta regla se
+      las cambiaba por las contrarias y lo dejaba en `overflow: auto hidden`.
+      Y `hidden` no es «no cabe»: es un contenedor que se puede desplazar por
+      código pero **no con el dedo**. Medido a 390x844: el carril mide 339 px
+      con 523 de fichas, y voz, subtítulos y animación quedaban detrás del
+      borde sin forma de llegar a ellas. Tres de las once bibliotecas, los
+      subtítulos entre ellas, simplemente no existían en el teléfono.
     */
-    [role='tablist']:not([data-testid='phone-tabs']) {
+    [role='tablist']:not([data-testid='phone-tabs']):not([aria-orientation='vertical']) {
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
       overscroll-behavior-x: contain;
     }
 
+    /* Y la vertical se desliza hacia abajo, que es por donde sigue. */
+    [role='tablist'][aria-orientation='vertical'] {
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+      overscroll-behavior-y: contain;
+    }
+
     [role='tablist']:not([data-testid='phone-tabs'])::-webkit-scrollbar {
       display: none;
     }
 
-    [role='tablist']:not([data-testid='phone-tabs']) > [role='tab'] {
+    [role='tablist']:not([data-testid='phone-tabs']):not([aria-orientation='vertical']) > [role='tab'] {
       flex: 0 0 auto;
       max-width: none;
     }
