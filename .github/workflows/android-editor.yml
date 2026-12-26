@@ -193,6 +193,12 @@ jobs:
             La tira de fotogramas y la onda del sonido se hacen aquí dentro.
           - **Guarda proyectos** en el almacenamiento privado de la aplicación, los
             lista al arrancar y los vuelve a abrir donde se dejaron.
+          - **Y los guarda solo.** Atrás ya no se lleva la aplicación con el trabajo
+            dentro: vuelve al inicio pasando por la pregunta de guardar. Y el
+            guardado automático, que en el teléfono no corría nunca, corre ahora y
+            escribe también al irse la aplicación de la pantalla -que es cuando
+            Android puede matarla sin avisar-. Sin fichero todavía, deja la
+            instantánea que el inicio ofrece de vuelta.
           - **Exporta de verdad**: un MP4 con `h264` y `aac`, comprimido por
             WebCodecs y con las cajas del fichero escritas a mano, y entregado por
             el selector de Android. Si no hay selector, se queda dentro de la
@@ -203,6 +209,12 @@ jobs:
           - De pie y tumbado, en teléfono y en tableta: ninguna agarradera por
             debajo de los 40 px que acierta un dedo, y nada recortado sin forma de
             traerlo.
+          - **Menos cosas en pantalla, y más grandes.** La biblioteca va cruzada
+            arriba y se arrastra con el pulgar, en vez de un carril de pie que se
+            comía una sexta parte del ancho y dejaba dos fichas fuera; las
+            miniaturas son tres por fila en vez de cuatro diminutas; y fuera los
+            mandos que aquí no pueden hacer nada, empezando por los de «sacar el
+            panel a otra ventana».
           - Las barras de estado y navegación de Android no tapan nada.
 
           ### Lo que NO funciona todavía, y no es un fallo
