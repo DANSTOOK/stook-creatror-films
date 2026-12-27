@@ -344,7 +344,7 @@ export const en = {
   'notify.createFailed': 'Could not create the project: {error}',
   'notify.importFailed': 'Could not import {detail}',
   'import.unsupported': 'Unsupported file type',
-  'export.gifNotHere': 'A GIF needs the video decoded and a palette built, which this build cannot do on the device yet. The MP4 export works.',
+  'export.gifHintHere': 'Made here, frame by frame, with its own 256 colours - no video encoder in between. Short and narrow keeps it light.',
   'export.noAudioEncoder': 'This device offers the page no audio encoder, so the sound cannot be compressed. WAV works.',
   'export.cameOutMute': 'The video is finished, but it came out with no sound: this device would not compress the mix at any bitrate the page can ask for.',
   'export.audioM4a': 'There is no MP3 encoder in a browser; M4A (AAC) is what this device compresses with, at the same size.',

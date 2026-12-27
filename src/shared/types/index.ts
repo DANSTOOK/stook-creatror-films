@@ -1396,6 +1396,22 @@ export interface ExportSettings {
    */
   streamColour?: StreamColour;
   /**
+   * El GIF que de verdad se quiere, cuando este render sólo es el paso
+   * intermedio para hacerlo.
+   *
+   * En el escritorio no hace falta: se renderiza un MP4 y después ffmpeg lo
+   * convierte, mirándolo entero. Donde no hay ffmpeg -Android- el GIF se
+   * escribe según salen los fotogramas, y eso hay que saberlo desde el
+   * principio: cuáles se quedan (`fps`) y de qué ancho (`width`).
+   *
+   * `source` es de qué tamaño vienen esos fotogramas, y no es `width` x
+   * `height` de aquí: el pintor dibuja siempre a la medida del proyecto
+   * (FrameRenderer.renderExact usa su propio `frame`, que el visor pone), y en
+   * el escritorio es ffmpeg quien escala después. Dando por hecho el otro
+   * tamaño, cada fila se lee donde no es y el GIF sale a rayas.
+   */
+  gifTarget?: { fps: number; width: number; source: { width: number; height: number } };
+  /**
    * Temporary WAV holding the rendered audio mix, muxed as a second input.
    * Absent for a silent timeline or a format that carries no audio.
    */

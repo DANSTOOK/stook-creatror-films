@@ -1910,3 +1910,54 @@ repositorio, en `Release-betas/firma/`.
 Y una advertencia que las notas de la publicación repiten: esto vale de la
 primera versión firmada así en adelante. Viniendo de una anterior hay que
 desinstalar una última vez, y lo que estuviera guardado se va con ella.
+
+## El GIF, sin ffmpeg y sin MP4 por medio (26 dic 2026)
+
+Era lo último que en el teléfono decía «aquí no». El GIF del escritorio son dos
+pasadas de ffmpeg sobre un MP4 que se acaba de exportar: `palettegen` mira el
+vídeo entero y saca 256 colores, `paletteuse` lo recorre otra vez aplicándolos.
+En Android no hay ffmpeg, y el camino que parecía obvio -exportar el MP4 y
+convertirlo- pide un demuxer y un decodificador enteros para deshacer lo que se
+acaba de hacer.
+
+El camino corto estaba a la vista desde el principio y no lo vi: el pintor ya
+sabe entregar los fotogramas **sin comprimir**. Es el modo `rawvideo`, con el
+que alimenta a ffmpeg en el escritorio, y se pide con `hardwareEncoder: 'none'`
+-que es, literalmente, «que no comprima nadie»-. Un GIF trae su propia
+compresión, así que no hace falta codificador de vídeo ninguno: los cuadros se
+cuantizan y se escriben según salen. Sin fichero intermedio, sin pérdida doble y
+sin memoria creciendo, porque lo que se guarda de cada cuadro son sus bytes ya
+comprimidos y no su imagen.
+
+`src/android/gif.ts`, con las tres piezas separadas para poder probarlas
+sueltas: bajar el cuadro a la caja del GIF promediando; elegir 256 colores por
+corte mediano y mandar cada píxel al suyo con difuminado de Floyd-Steinberg; y
+el LZW de 1989. Paleta por cuadro y no una global para toda la película: una
+global obliga a mirarla entera antes de empezar, que en un teléfono son decenas
+de megas de cuadros en memoria, y además sale peor -una escena oscura no tiene
+por qué compartir colores con la siguiente-.
+
+Lo que hay que saber desde el principio es qué GIF se quiere, porque un cuadro
+que no se guarda no vuelve: cuáles se quedan y de qué ancho. Va en
+`gifTarget` de los ajustes de exportación, que en el escritorio nadie mira.
+
+### El fallo que sólo se veía mirando
+
+La primera versión pasó las pruebas de unidad y la batería entera -ffmpeg
+descodificaba el GIF, 320x180, treinta cuadros, 2,9 s- y era basura: rayas
+magenta y cian de lado a lado donde la fuente son barras de color planas. Lo
+dijo el ojo, no una aserción.
+
+La causa: el pintor dibuja **siempre a la medida del proyecto**
+(`FrameRenderer.renderExact` usa su propio `frame`, que le pone el visor), y yo
+estaba leyendo el cuadro con el ancho que decían los ajustes de la exportación
+-640 cuando llegaban filas de 1920-. Cada fila empezaba donde no era. En el
+escritorio no se nota porque es ffmpeg quien escala, y quien recibe el tamaño
+aparte.
+
+Así que el tamaño de origen se pasa ahora explícito en `gifTarget.source`, y
+además se comprueba contra el número de píxeles que trae el cuadro: si no
+cuadra, se deduce de la proporción, y si tampoco, se para con un error en vez de
+escribir basura. La batería de exportación de Android lo cubre -el GIF sale a
+disco y lo lee ffmpeg-, pero la lección es la de siempre: un formato de imagen
+se comprueba mirándolo.

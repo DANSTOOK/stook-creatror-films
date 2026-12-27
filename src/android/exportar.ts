@@ -35,6 +35,7 @@ import {
   type Muestra,
   type Pista,
 } from './mp4';
+import { Gif } from './gif';
 
 /** La carpeta, tal como se le enseña al usuario. */
 export const CARPETA_SALIDA = 'Vídeos exportados';
@@ -63,9 +64,33 @@ interface Trabajo {
   cancelado: boolean;
   /** Para medir, que es lo que pide cualquier editor de Android serio. */
   empezado: number;
+  /** Puesto cuando esto no acaba en MP4 sino en GIF, y entonces manda él. */
+  gif: {
+    escritor: Gif;
+    paso: number;
+    siguiente: number;
+    vistos: number;
+    ms: number;
+    /** De qué tamaño vienen los cuadros, que no es el de los ajustes. */
+    ancho: number;
+    alto: number;
+  } | null;
 }
 
 const trabajos = new Map<string, Trabajo>();
+
+/** Los GIF ya escritos, esperando a que `exportDeliver` les ponga nombre. */
+const gifsHechos = new Map<string, { blob: Blob; segundos: number; fotogramas: number; fps: number }>();
+
+/**
+ * La ruta que `exportTempVideo` devuelve en Android.
+ *
+ * En el escritorio es un MP4 de verdad en una carpeta temporal, porque el GIF
+ * se hace después a partir de él. Aquí no hay fichero intermedio ninguno: es
+ * una señal para que `exportStart` sepa que lo que viene es un GIF y encienda
+ * el otro camino.
+ */
+const RUTA_GIF = `${CARPETA_SALIDA}/.gif-en-curso`;
 
 /** El último fichero terminado, para que la interfaz pueda ofrecerlo. */
 export interface Entregado {
@@ -358,10 +383,17 @@ async function sacarDelWebView(nombre: string, datos: Blob): Promise<Entrega> {
     .__TAURI_INTERNALS__;
   if (!tauri?.invoke) return { destino: null, cancelada: false, fallo: null, sinSelector: true };
   try {
+    // El filtro sale de la extensión del nombre y no de una constante: con
+    // «MP4» fijo, guardar un GIF o un M4A ofrecía el tipo equivocado, y hay
+    // gestores de ficheros que entonces le pegan un `.mp4` detrás. El nombre
+    // del filtro lo pinta el sistema, y aquí no hay a qué idioma atenerse:
+    // «MP4» o «GIF» se leen igual en todos.
+    const extension = (nombre.split('.').pop() || 'mp4').toLowerCase();
     const destino = (await tauri.invoke('plugin:dialog|save', {
-      // El nombre del filtro lo pinta el sistema, y aquí no hay a qué idioma
-      // atenerse: «MP4» se lee igual en todos.
-      options: { defaultPath: nombre, filters: [{ name: 'MP4', extensions: ['mp4'] }] },
+      options: {
+        defaultPath: nombre,
+        filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+      },
     })) as string | null;
     if (!destino) return { destino: null, cancelada: true, fallo: null, sinSelector: false };
     const bytes = new Uint8Array(await datos.arrayBuffer());
@@ -490,18 +522,28 @@ export function exportarEnLaPagina(): Record<string, unknown> {
     },
 
     /*
-      El sonido solo, y por qué el GIF todavía no.
+      Dónde pedir el sitio para el GIF.
 
-      `exportDeliver` es el que convierte una exportación terminada en otra
-      cosa: un GIF a partir de un MP4 temporal, o el MP3/WAV a partir de la
-      mezcla cruda. En el escritorio los tres los hace ffmpeg. Aquí:
+      En el escritorio esto devuelve un MP4 en una carpeta temporal, que es de
+      donde ffmpeg saca después el GIF. Aquí no hay fichero intermedio: se
+      devuelve una señal, y `exportStart` la reconoce y escribe el GIF según
+      salen los fotogramas. El diálogo no se entera de la diferencia.
+    */
+    exportTempVideo: async (): Promise<string> => RUTA_GIF,
 
-      - **WAV y M4A sí**, y sin ffmpeg: las muestras ya están en memoria, y el
-        AAC lo codifica el propio aparato. Los dos botones del diálogo tenían
-        44 px y no hacían nada más que fallar.
-      - **GIF todavía no.** Hace falta decodificar el MP4 y cuantizar una
-        paleta, que son dos trabajos enteros, no una caja más. Se dice con esas
-        palabras en vez de rechazarlo con «necesita código nativo».
+    /*
+      Lo que una exportación terminada se convierte en otra cosa.
+
+      En el escritorio los tres los hace ffmpeg: el GIF a partir de un MP4
+      temporal, y el MP3 o el WAV a partir de la mezcla cruda. Aquí:
+
+      - **WAV y M4A**, sin ffmpeg: las muestras ya están en memoria, y el AAC
+        lo codifica el propio aparato. Los dos botones del diálogo tenían 44 px
+        y no hacían nada más que fallar.
+      - **GIF**: ya está escrito cuando se llega aquí -se fue haciendo cuadro a
+        cuadro mientras se renderizaba-, así que esto sólo le pone el nombre y
+        lo saca al teléfono. Lo que había antes era un error que decía que esto
+        no se podía hacer en un teléfono.
     */
     exportDeliver: async (
       destino: string,
@@ -510,7 +552,25 @@ export function exportarEnLaPagina(): Record<string, unknown> {
       fuente: string,
       opciones: { fps?: number; width?: number; sampleRate?: number; channels?: number },
     ): Promise<string> => {
-      if (tipo === 'gif') throw new Error(t('export.gifNotHere'));
+      if (tipo === 'gif') {
+        const hecho = gifsHechos.get(fuente);
+        if (!hecho) throw new Error('El GIF no llegó a escribirse.');
+        gifsHechos.delete(fuente);
+        const limpio =
+          nombre
+            .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+            .replace(/\.(gif|mp4|mov|webm)$/i, '')
+            .replace(/[. ]+$/, '')
+            .trim()
+            .slice(0, 180) || 'export';
+        const fichero = `${limpio}.gif`;
+        await entregar(fichero, hecho.blob, {
+          segundos: hecho.segundos,
+          fotogramas: hecho.fotogramas,
+          fps: hecho.fps,
+        });
+        return `${destino}/${fichero}`;
+      }
 
       const mezcla = mezclas.get(fuente);
       if (!mezcla) throw new Error(t('export.noSound'));
@@ -550,6 +610,53 @@ export function exportarEnLaPagina(): Record<string, unknown> {
 
     // --- La imagen ---
     exportStart: async (ajustes: ExportSettings): Promise<{ jobId: string }> => {
+      /*
+        El GIF: fotogramas en crudo, sin codificador de vídeo por medio.
+
+        El modo `rawvideo` es el que el pintor usa para alimentar a ffmpeg en
+        el escritorio, y entrega el cuadro sin comprimir. Para un MP4 aquí eso
+        no sirve de nada -no hay nada que comprima H.264 en la página-, pero
+        para un GIF es justo lo que hace falta: el formato trae su propia
+        compresión, así que el camino corto es escribirlo según salen los
+        cuadros, sin MP4 intermedio que luego habría que volver a decodificar.
+      */
+      if (ajustes.pipeMode === 'rawvideo' && ajustes.gifTarget && ajustes.outputPath === RUTA_GIF) {
+        const id = `gif-${Date.now().toString(36)}`;
+        const origen = {
+          ancho: Math.max(1, Math.round(ajustes.gifTarget.source?.width || ajustes.width)),
+          alto: Math.max(1, Math.round(ajustes.gifTarget.source?.height || ajustes.height)),
+        };
+        const ancho = Math.max(2, Math.min(origen.ancho, Math.round(ajustes.gifTarget.width)));
+        const alto = Math.max(2, Math.round((ancho * origen.alto) / origen.ancho));
+        const destino = Math.max(1, ajustes.gifTarget.fps);
+        const fuente = Math.max(1, ajustes.fps);
+        trabajos.set(id, {
+          id,
+          ajustes,
+          nombre: 'animacion.gif',
+          salida: null,
+          enMemoria: null,
+          posicion: 0,
+          muestras: [],
+          sps: null,
+          pps: null,
+          cancelado: false,
+          empezado: performance.now(),
+          gif: {
+            escritor: new Gif(ancho, alto),
+            // Cuántos fotogramas del proyecto caben en uno del GIF. A 30 por
+            // segundo y pidiendo 15, uno de cada dos; pidiendo 12, uno sí y
+            // dos no, alternando, que es lo que hace que el reparto cuadre.
+            paso: fuente / destino,
+            siguiente: 0,
+            vistos: 0,
+            ms: 1000 / destino,
+            ancho: origen.ancho,
+            alto: origen.alto,
+          },
+        });
+        return { jobId: id };
+      }
       if (ajustes.pipeMode === 'rawvideo') {
         throw new Error(
           'Este aparato no ofrece un codificador de vídeo al navegador, y sin él no hay con qué comprimir.',
@@ -578,6 +685,7 @@ export function exportarEnLaPagina(): Record<string, unknown> {
         pps: null,
         cancelado: false,
         empezado: performance.now(),
+        gif: null,
       };
       trabajos.set(id, trabajo);
       await escribir(trabajo, ftyp());
@@ -588,6 +696,42 @@ export function exportarEnLaPagina(): Record<string, unknown> {
     exportFrame: async (id: string, datos: ArrayBuffer): Promise<void> => {
       const trabajo = trabajos.get(id);
       if (!trabajo || trabajo.cancelado) return;
+
+      // El GIF recibe el cuadro en crudo, no nales: RGBA del tamaño que se
+      // esté pintando, y se queda con los que le tocan por su cadencia.
+      const { gif } = trabajo;
+      if (gif) {
+        const indice = gif.vistos;
+        gif.vistos += 1;
+        if (indice < gif.siguiente) return;
+        gif.siguiente += gif.paso;
+        // Ceder el hilo entre cuadros: cuantizar y comprimir es trabajo de
+        // CPU, y sin esto la interfaz se queda clavada hasta el final.
+        await new Promise((listo) => setTimeout(listo, 0));
+        /*
+          El tamaño del cuadro se comprueba, no se supone.
+
+          Aquí llegó a leerse con el ancho de los ajustes, y el pintor dibuja
+          al del proyecto: cada fila se leía desplazada y el GIF salía a rayas
+          -con la fuente siendo barras de color planas-. Si lo que llega no
+          cuadra, se deduce del número de píxeles manteniendo la proporción
+          antes que escribir basura.
+        */
+        const pixeles = datos.byteLength / 4;
+        if (pixeles !== gif.ancho * gif.alto) {
+          const escala = Math.sqrt(pixeles / (gif.ancho * gif.alto));
+          const ancho = Math.round(gif.ancho * escala);
+          const alto = Math.round(gif.alto * escala);
+          if (ancho * alto !== pixeles) {
+            throw new Error(`El cuadro trae ${pixeles} píxeles y no cuadran con ${gif.ancho}x${gif.alto}.`);
+          }
+          gif.ancho = ancho;
+          gif.alto = alto;
+        }
+        gif.escritor.cuadro(new Uint8Array(datos), gif.ancho, gif.alto, gif.ms);
+        return;
+      }
+
       const nales = nalesDe(new Uint8Array(datos));
       const delCuadro: Uint8Array[] = [];
       let clave = false;
@@ -614,6 +758,21 @@ export function exportarEnLaPagina(): Record<string, unknown> {
       if (!trabajo) return;
       trabajos.delete(id);
       const { ajustes } = trabajo;
+
+      // El GIF ya está escrito; sólo le falta el nombre, y ése lo trae
+      // `exportDeliver` justo después. Aquí se guarda y se espera.
+      if (trabajo.gif) {
+        if (trabajo.gif.escritor.cuenta === 0) throw new Error('No salió ningún fotograma.');
+        if (ajustes.audioPath) mezclas.delete(ajustes.audioPath);
+        gifsHechos.set(RUTA_GIF, {
+          blob: trabajo.gif.escritor.terminar(),
+          segundos: (performance.now() - trabajo.empezado) / 1000,
+          fotogramas: trabajo.gif.escritor.cuenta,
+          fps: Math.max(1, ajustes.gifTarget?.fps ?? 15),
+        });
+        return;
+      }
+
       if (!trabajo.sps || !trabajo.pps || trabajo.muestras.length === 0) {
         await trabajo.salida?.close();
         throw new Error('El codificador no entregó ningún fotograma.');

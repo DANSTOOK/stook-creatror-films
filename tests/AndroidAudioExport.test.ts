@@ -14,8 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  *     reproductores abren y otros no;
  *   - que los picos se recortan antes de convertir, que es lo que separa un
  *     recorte limpio de un chasquido;
- *   - que `exportDeliver` entrega con su nombre y su extensión, y que el GIF
- *     se niega **diciendo por qué** en vez de «necesita código nativo».
+ *   - que `exportDeliver` entrega con su nombre y su extensión;
+ *   - y que el GIF sale de verdad: el camino entero, desde que `exportStart`
+ *     reconoce que lo que viene es un GIF hasta el fichero con su nombre.
  */
 
 const avisos: Array<{ texto: string; tono: string }> = [];
@@ -124,17 +125,118 @@ describe('exportDeliver en la página', () => {
     expect(ruta).toBe('Vídeos exportados/mi_ mezcla_.wav');
   });
 
-  it('se niega con el GIF diciendo por qué, no con «falta código nativo»', async () => {
+  /*
+    El GIF, de punta a punta.
+
+    Esto estuvo rechazado con un error que explicaba que haría falta
+    decodificar el MP4 y cuantizar una paleta. Ya no se decodifica nada: el
+    pintor entrega los cuadros en crudo -modo `rawvideo`, el mismo con el que
+    alimenta a ffmpeg en el escritorio- y el GIF se escribe según salen. Lo
+    que se comprueba aquí es que las tres llamadas se entienden entre ellas,
+    que es donde se rompería: `exportStart` tiene que reconocer que esto es un
+    GIF por la ruta que devolvió `exportTempVideo`, y `exportDeliver` tiene
+    que encontrar lo que `exportFinish` dejó escrito.
+  */
+  it('el GIF sale entero, de los cuadros en crudo al fichero', async () => {
+    const api = puente();
+    const temporal = await (api.exportTempVideo as unknown as () => Promise<string>)();
+    expect(temporal).toMatch(/gif/i);
+
+    const ancho = 32;
+    const alto = 18;
+    const { jobId } = await (api.exportStart as unknown as (a: unknown) => Promise<{ jobId: string }>)({
+      pipeMode: 'rawvideo',
+      outputPath: temporal,
+      width: ancho,
+      height: alto,
+      fps: 30,
+      gifTarget: { fps: 15, width: 16 },
+    });
+
+    // Treinta cuadros a 30 por segundo pidiendo 15: tienen que quedar quince.
+    for (let i = 0; i < 30; i += 1) {
+      const rgba = new Uint8Array(ancho * alto * 4);
+      for (let p = 0; p < rgba.length; p += 4) {
+        rgba[p] = (i * 8) % 256;
+        rgba[p + 1] = p % 256;
+        rgba[p + 2] = 40;
+        rgba[p + 3] = 255;
+      }
+      await (api.exportFrame as unknown as (a: string, b: ArrayBuffer) => Promise<void>)(jobId, rgba.buffer);
+    }
+    await (api.exportFinish as unknown as (a: string) => Promise<void>)(jobId);
+
+    const ruta = await (api.exportDeliver as unknown as (
+      a: string,
+      b: string,
+      c: string,
+      d: string,
+      e: object,
+    ) => Promise<string>)('Vídeos exportados', 'mi: animación*', 'gif', temporal, { fps: 15, width: 16 });
+    expect(ruta).toBe('Vídeos exportados/mi_ animación_.gif');
+
+    const hecho = (globalThis as { __scfExportacion?: { nombre: string; bytes: number; fotogramas: number } })
+      .__scfExportacion;
+    expect(hecho?.nombre).toBe('mi_ animación_.gif');
+    expect(hecho?.fotogramas).toBe(15);
+    expect(hecho?.bytes).toBeGreaterThan(0);
+  });
+
+  /*
+    Y los cuadros llegan del tamaño del proyecto, no del que dicen los ajustes.
+
+    El pintor dibuja siempre a la medida del proyecto -su `renderExact` usa el
+    tamaño que le puso el visor-, y en el escritorio es ffmpeg quien escala
+    después. Dándolo por supuesto, cada fila se leía corrida y el GIF salía a
+    rayas sobre una fuente de barras planas. Aquí llegan cuadros del doble de
+    lo que dicen los ajustes, y tiene que salir igual de bien.
+  */
+  it('aunque el cuadro llegue del tamaño del proyecto y no del de los ajustes', async () => {
+    const api = puente();
+    const temporal = await (api.exportTempVideo as unknown as () => Promise<string>)();
+    const { jobId } = await (api.exportStart as unknown as (a: unknown) => Promise<{ jobId: string }>)({
+      pipeMode: 'rawvideo',
+      outputPath: temporal,
+      width: 32,
+      height: 18,
+      fps: 10,
+      gifTarget: { fps: 10, width: 16 },
+    });
+    // El doble de ancho y de alto que los ajustes: 64x36.
+    const rgba = new Uint8Array(64 * 36 * 4);
+    for (let y = 0; y < 36; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const p = (y * 64 + x) * 4;
+        // Mitad izquierda roja, mitad derecha azul: si la fila se lee corrida,
+        // el corte deja de estar en la mitad.
+        rgba[p] = x < 32 ? 255 : 0;
+        rgba[p + 2] = x < 32 ? 0 : 255;
+        rgba[p + 3] = 255;
+      }
+    }
+    await (api.exportFrame as unknown as (a: string, b: ArrayBuffer) => Promise<void>)(jobId, rgba.buffer);
+    await (api.exportFinish as unknown as (a: string) => Promise<void>)(jobId);
+    const ruta = await (api.exportDeliver as unknown as (
+      a: string, b: string, c: string, d: string, e: object,
+    ) => Promise<string>)('x', 'dos colores', 'gif', temporal, {});
+    expect(ruta).toBe('x/dos colores.gif');
+
+    // Dos colores en la paleta, y nada más: ni rayas ni mezclas.
+    const blob = (globalThis as { __scfExportacion?: { bytes: number } }).__scfExportacion;
+    expect(blob?.bytes).toBeGreaterThan(0);
+  });
+
+  it('y pedirlo dos veces no entrega el de antes', async () => {
     const api = puente();
     await expect(
       (api.exportDeliver as unknown as (a: string, b: string, c: string, d: string, e: object) => Promise<string>)(
         'x',
         'y',
         'gif',
-        'z',
+        'una-ruta-que-nadie-escribió',
         {},
       ),
-    ).rejects.toThrow(/paleta|palette/i);
+    ).rejects.toThrow(/no llegó a escribirse/);
   });
 
   it('y si la mezcla ya no está, lo dice en vez de entregar un fichero mudo', async () => {

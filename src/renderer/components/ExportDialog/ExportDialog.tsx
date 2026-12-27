@@ -805,7 +805,31 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
     const temp = await window.filmora.exportTempVideo();
     const width = Math.min(project.width, Math.round((gifWidth * 2) / 2) * 2);
     const height = Math.max(2, Math.round((width * project.height) / project.width / 2) * 2);
-    const ok = await startExport({ format: 'mp4-h264', exportAlpha: false, width, height, outputPath: temp });
+    /*
+      Sin ffmpeg no hay dos pasadas, así que el GIF se escribe mientras se
+      renderiza. Para eso hacen falta los fotogramas **sin comprimir**, que es
+      lo que entrega el modo en crudo -el mismo con el que en el escritorio se
+      alimenta a ffmpeg-, y pedirlo es pedir que no encode nadie: eso es
+      exactamente `hardwareEncoder: 'none'`. Y hay que decir desde el
+      principio qué GIF se quiere, porque un cuadro que no se guarda no vuelve.
+    */
+    const enLaPagina = !hasNativeBridge();
+    const ok = await startExport({
+      format: 'mp4-h264',
+      exportAlpha: false,
+      width,
+      height,
+      outputPath: temp,
+      ...(enLaPagina
+        ? {
+            hardwareEncoder: 'none' as const,
+            // El tamaño de los cuadros que van a llegar es el del proyecto, no
+            // el de aquí arriba: el pintor dibuja a su medida y en el
+            // escritorio escala ffmpeg.
+            gifTarget: { fps: gifFps, width: gifWidth, source: { width: project.width, height: project.height } },
+          }
+        : {}),
+    });
     if (!ok) return;
     try {
       setRunning(true);
@@ -1622,14 +1646,15 @@ export function ExportDialog({ onClose, closing = false }: ExportDialogProps): J
                   </label>
                 </div>
                 {/*
-                    El GIF necesita decodificar el MP4 y cuantizar una paleta, y
-                    eso en el aparato todavía no se hace. Se queda a la vista y
-                    apagado, con la razón escrita: quitarlo dejaría al usuario
-                    buscando una función que la aplicación sí tiene en el
-                    escritorio, sin saber por qué aquí no.
+                    Esto estuvo apagado en el teléfono, con la razón escrita:
+                    el GIF se hacía decodificando el MP4 recién exportado, y
+                    sin ffmpeg no había con qué. Ahora no se decodifica nada -
+                    los cuadros se cuantizan según salen del pintor -, así que
+                    el botón funciona en los dos sitios y sólo cambia la línea
+                    que explica de dónde sale el fichero.
                 */}
-                <p className="text-2xs leading-relaxed text-slate-400">{t(hasNativeBridge() ? 'export.gifHint' : 'export.gifNotHere')}</p>
-                <button type="button" data-testid="export-gif" className="tool-button h-control w-full justify-center border border-panel-600" disabled={running || !folder || !hasNativeBridge()} onClick={() => void exportGif()}>
+                <p className="text-2xs leading-relaxed text-slate-400">{t(hasNativeBridge() ? 'export.gifHint' : 'export.gifHintHere')}</p>
+                <button type="button" data-testid="export-gif" className="tool-button h-control w-full justify-center border border-panel-600" disabled={running || !folder} onClick={() => void exportGif()}>
                   {t('export.gifStart')}
                 </button>
               </div>

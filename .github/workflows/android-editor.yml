@@ -269,6 +269,10 @@ jobs:
             WebCodecs y con las cajas del fichero escritas a mano, y entregado por
             el selector de Android. Si no hay selector, se queda dentro de la
             aplicación y se puede sacar desde ahí.
+          - **Y exporta GIF**, que hasta ahora era lo único que decía «aquí no».
+            Sin ffmpeg no hay dos pasadas sobre un MP4: los cuadros se cuantizan
+            y se escriben según salen del pintor, con sus 256 colores y
+            difuminado, sin fichero intermedio.
           - Con el dedo: las tres fichas de abajo, el menú largo de un corte, el
             buscador de órdenes, el mezclador, los cajones de panel -que se cierran
             tocando fuera- y el visor a pantalla completa.
@@ -285,7 +289,6 @@ jobs:
 
           ### Lo que NO funciona todavía, y no es un fallo
 
-          - Exportar GIF: pide un decodificador y una paleta que esta fase no trae.
           - Subtítulos automáticos, voces, matting, Directo, YouTube, proxies y
             grabar la pantalla: apagados a propósito, porque necesitan un proceso
             nativo que aquí no hay.

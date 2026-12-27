@@ -169,6 +169,73 @@ async function main() {
       texto.slice(0, 140) || 'sin avisos en pantalla',
     );
 
+    /* 6. El GIF, que no pasa por ningún MP4 ---------------------------------------------- */
+    /*
+      Aquí estaba el último «esto en el teléfono no»: el GIF se hacía
+      decodificando el MP4 recién exportado, y sin ffmpeg no había con qué.
+      Ahora el pintor entrega los cuadros en crudo y el GIF se escribe según
+      salen (src/android/gif.ts). Lo que se mide es el fichero, no el botón:
+      ffmpeg tiene que leerlo, tiene que medir lo que se pidió, y tiene que
+      traer los fotogramas que salen de bajar 30 por segundo a 10.
+    */
+    // Terminada una exportación, el diálogo deja los ajustes de recuerdo y
+    // apagados -son los que se usaron-, así que el GIF se pide en uno nuevo,
+    // igual que haría cualquiera: cerrar y volver a abrir.
+    await dialogo.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 30_000 });
+    await dialogo.waitFor({ state: 'detached', timeout: 30_000 });
+    await exportar.click({ force: true, timeout: 30_000 });
+    await dialogo.waitFor({ timeout: 30_000 });
+    const mas = dialogo.getByTestId('export-more');
+    if ((await mas.getAttribute('aria-expanded')) !== 'true') await mas.click({ timeout: 30_000 });
+
+    await dialogo.getByTestId('export-gif-width').selectOption('320');
+    await dialogo.getByTestId('export-gif-fps').selectOption('10');
+    const botonGif = dialogo.getByTestId('export-gif');
+    check('el botón del GIF ya no está apagado en el teléfono', await botonGif.isEnabled(), '');
+    const empezadoGif = Date.now();
+    await botonGif.click({ timeout: 30_000 });
+
+    const gif = await esperarValor(
+      () =>
+        window.evaluate(() => {
+          const hecho = globalThis.__scfExportacion;
+          return hecho && hecho.nombre.endsWith('.gif') ? { ...hecho, url: undefined } : null;
+        }),
+      300_000,
+      500,
+    );
+    check(
+      'el GIF se escribe en la propia página, sin MP4 intermedio que decodificar',
+      Boolean(gif) && gif.bytes > 1000,
+      gif
+        ? `${gif.nombre}: ${Math.round(gif.bytes / 1024)} kB, ${gif.fotogramas} cuadros en ${Math.round((Date.now() - empezadoGif) / 100) / 10} s`
+        : 'no salió',
+    );
+
+    if (gif) {
+      const bytesGif = await window.evaluate(async (nombre) => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('exportaciones');
+        const fichero = await (await dir.getFileHandle(nombre)).getFile();
+        const bytes = new Uint8Array(await fichero.arrayBuffer());
+        let texto = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) texto += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return btoa(texto);
+      }, gif.nombre);
+      const salidaGif = join(trabajo, gif.nombre);
+      writeFileSync(salidaGif, Buffer.from(bytesGif, 'base64'));
+      const sondaGif = mirar(salidaGif);
+      check(
+        'y es un GIF de verdad, del ancho que se eligió',
+        sondaGif.video?.codec === 'gif' && sondaGif.video.ancho === 320 && sondaGif.video.alto === 180,
+        sondaGif.video ? `${sondaGif.video.codec} ${sondaGif.video.ancho}x${sondaGif.video.alto}` : 'ffmpeg no vio imagen',
+      );
+      check(
+        'con los cuadros de bajar treinta por segundo a diez, y la misma duración',
+        Math.abs(sondaGif.fotogramas - 30) <= 2 && Math.abs(sondaGif.segundos - 3) <= 0.35,
+        `${sondaGif.fotogramas} cuadros, ${Math.round(sondaGif.segundos * 100) / 100} s`,
+      );
+    }
+
     check('ni un error en la página', errores.length === 0, errores.slice(0, 2).join(' | '));
   } finally {
     await cerrar();
