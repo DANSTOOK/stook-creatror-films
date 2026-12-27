@@ -14,7 +14,13 @@
 # consigue abrir la tubería que necesita el demonio de Gradle. Está explicado
 # en android-probe.yml, que es de donde sale toda esta receta.
 #
-# El APK es de DEPURACIÓN y va firmado con la clave de depuración de Android.
+# El APK es de DEPURACIÓN. Va firmado con la clave que guarda el secreto
+# ANDROID_DEBUG_KEYSTORE_B64 del repositorio -un almacén PKCS12 en base64, con
+# el alias androiddebugkey y la contraseña android, que es lo que Gradle busca
+# en ~/.android/debug.keystore-. Siendo siempre la misma, una versión se
+# instala encima de la anterior y los proyectos guardados siguen ahí. Sin ese
+# secreto el APK se construye igual, pero con una clave inventada por
+# compilación, y entonces Android trata cada uno como otra aplicación.
 name: Editor Android (APK)
 
 on:
@@ -126,6 +132,31 @@ jobs:
           done
           echo "compilando contra android-$use"
 
+      # La clave con la que Gradle firma el APK de depuración. Si el secreto
+      # está puesto, es siempre la misma, así que una versión se instala encima
+      # de la anterior y los proyectos guardados siguen donde estaban. Si no,
+      # Gradle se inventa una por compilación y Android trata cada APK como una
+      # aplicación distinta.
+      - name: La misma clave de siempre
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -eu
+          mkdir -p "$HOME/.android"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "FIRMA_FIJA=0" >> "$GITHUB_ENV"
+            echo "::warning::sin el secreto ANDROID_DEBUG_KEYSTORE_B64 cada APK va firmado con una clave distinta, y no se puede instalar encima del anterior"
+            exit 0
+          fi
+          printf %s "$KEYSTORE_B64" | tr -d "[:space:]" | base64 -d > "$HOME/.android/debug.keystore"
+          huella=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey 2>/dev/null \
+            | grep -oE "SHA256: [0-9A-F:]+" | sed "s/SHA256: //" | head -1)
+          [ -n "$huella" ] || { echo "::error::el secreto no es un almacén de claves que se pueda abrir con el alias androiddebugkey"; exit 1; }
+          echo "FIRMA_FIJA=1" >> "$GITHUB_ENV"
+          echo "HUELLA=$huella" >> "$GITHUB_ENV"
+          echo "::notice::firmando con la clave del repositorio — $huella"
       - name: Construir el APK
         working-directory: tools/android-editor
         run: |
@@ -160,6 +191,34 @@ jobs:
                 echo "::notice::${name} — ${mb} MB"
               done
 
+          # Con qué clave quedó firmado de verdad. Lo que se cree no cuenta.
+          apk=$(find tools/android-editor/src-tauri/gen/android -name "*.apk" | head -1)
+          huellade() { grep -oiE "([0-9a-f]{2}:){31}[0-9a-f]{2}|[0-9a-f]{64}" | head -1 | tr -d ":" | tr "A-F" "a-f"; }
+          firmador=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -1)
+          firmante=""
+          if [ -n "$firmador" ]; then
+            firmante=$("$firmador" verify --print-certs "$apk" 2>/dev/null \
+              | grep -i "SHA-256 digest" | huellade)
+          fi
+          if [ -z "$firmante" ]; then
+            firmante=$(keytool -printcert -jarfile "$apk" 2>/dev/null \
+              | grep -i "SHA256:" | huellade)
+          fi
+          echo "::notice::firmado con $firmante"
+          {
+            echo
+            echo "Firmado con la clave \`${firmante:-desconocida}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${FIRMA_FIJA:-0}" = "1" ]; then
+            esperada=$(printf %s "${HUELLA:-}" | huellade)
+            if [ -z "$firmante" ]; then
+              echo "::warning::no se pudo leer con qué clave quedó firmado el APK"
+            elif [ "$firmante" != "$esperada" ]; then
+              echo "::error::el APK no quedó firmado con la clave del repositorio: $firmante en vez de $esperada"
+              exit 1
+            fi
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: editor-scf-apk
@@ -179,6 +238,13 @@ jobs:
           size=$(stat -c %s "/tmp/editor-scf-arm64-depuracion.apk")
           mb=$(awk "BEGIN{printf \"%.1f\", $size/1048576}")
 
+          if [ "${FIRMA_FIJA:-0}" = "1" ]; then
+            firma_celda="la **misma clave de siempre** (de depuración, no de tienda) — huella \`${HUELLA}\`"
+            firma_nota="Va firmada con la misma clave que las demás versiones, así que se instala encima de la anterior sin desinstalar nada y los proyectos guardados siguen ahí. Eso vale de esta versión en adelante: viniendo de una anterior hay que desinstalar una última vez, y lo que estuviera guardado en ella se va con ella."
+          else
+            firma_celda="**clave de depuración de Android**, no una de publicación"
+            firma_nota="Cada versión va firmada con una clave de depuración nueva, así que al instalarla encima de la anterior Android la trata como otra aplicación: hay que desinstalar la vieja, y los proyectos guardados en ella se van con ella."
+          fi
           cat > /tmp/notas.md <<NOTAS
           **El editor entero dentro de un WebView.** Es el mismo pintor del
           escritorio compilado para Android, con un puente en el sitio donde
@@ -229,12 +295,9 @@ jobs:
           | Archivo | \`editor-scf-arm64-depuracion.apk\` |
           | Tamaño | ${mb} MB |
           | Arquitectura | **arm64** — cualquier móvil o tableta de hoy. En un emulador x86 no arranca. |
-          | Firma | **clave de depuración de Android**, no una de publicación |
+          | Firma | $firma_celda |
 
-          Cada versión va firmada con una clave de depuración nueva, así que al
-          instalarla encima de la anterior Android la trata como otra aplicación:
-          hay que desinstalar la vieja, y los proyectos guardados en ella se van
-          con ella.
+          $firma_nota
 
           Para instalarlo hay que dejar que el navegador o el gestor de archivos
           instale aplicaciones de origen desconocido, porque no viene de la tienda.

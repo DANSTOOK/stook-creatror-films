@@ -1866,3 +1866,47 @@ arriba **y** por abajo, y lo de abajo no hay manera de alcanzarlo.
 Lo encontró el recorrido con el dedo, no una mirada: ahora dice también **qué**
 mando se queda fuera, que es lo que convirtió «92 px escondidos» en una línea de
 código.
+
+## La misma clave en cada versión (26 dic 2026)
+
+Hasta la `editor-v13`, cada APK iba firmado con una clave distinta. No era una
+decisión: Gradle, cuando construye en depuración y no encuentra
+`~/.android/debug.keystore`, se inventa uno; y la máquina que compila en la nube
+nace limpia cada vez. Android identifica una aplicación por el par
+`applicationId` + clave, así que dos APK del mismo proyecto firmados con claves
+distintas son, para el sistema, dos aplicaciones sin relación: no se instala uno
+encima del otro -«App not installed»- y al desinstalar el viejo para poner el
+nuevo se va con él su almacenamiento privado, que es donde viven los proyectos.
+
+Es decir: justo lo que había que comprobar -que el trabajo sobrevive- era lo
+único que la propia forma de publicar garantizaba que no pasara.
+
+Ahora la clave se guarda una vez y se reutiliza. El secreto del repositorio
+`ANDROID_DEBUG_KEYSTORE_B64` lleva un almacén PKCS12 en base64; el flujo lo
+escribe en `~/.android/debug.keystore` antes de construir, que es exactamente
+donde Gradle lo busca, con el alias `androiddebugkey` y la contraseña `android`
+que esa ruta tiene por convención. No hace falta tocar el `build.gradle.kts` que
+Tauri genera, y eso importa: ese fichero no está en el repositorio, lo crea
+`tauri android init` en cada compilación, y parchearlo a golpe de `sed` se rompe
+con cada versión de la plantilla.
+
+Sin el secreto el flujo no falla: avisa y construye como antes, con una clave
+inventada. Lo que sí falla es que la clave no sea la esperada. Después de
+construir, el APK se lee con `apksigner verify --print-certs` -y con `keytool
+-printcert -jarfile` si no hubiera `apksigner`- y la huella se compara con la
+del almacén. Si no coinciden, el trabajo se cae ahí en vez de publicar un APK
+que al instalarse vuelva a borrarlo todo. `apksigner` primero por una razón
+concreta: lee las firmas v2 y v3, y `keytool` solo la v1, que un APK moderno
+puede no llevar.
+
+Las dos huellas se comparan normalizadas -sin dos puntos y en minúsculas-
+porque `keytool` las escribe `38:C8:…` y `apksigner` `38c8…`.
+
+Para poner el secreto, una sola vez: Settings → Secrets and variables →
+Actions → New repository secret, nombre `ANDROID_DEBUG_KEYSTORE_B64`, y de
+contenido el base64 del almacén. El almacén y su base64 están fuera del
+repositorio, en `Release-betas/firma/`.
+
+Y una advertencia que las notas de la publicación repiten: esto vale de la
+primera versión firmada así en adelante. Viniendo de una anterior hay que
+desinstalar una última vez, y lo que estuviera guardado se va con ella.
