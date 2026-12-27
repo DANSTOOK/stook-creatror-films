@@ -2515,7 +2515,9 @@ export function Timeline(): JSX.Element {
                 >
                   <p className="flex items-center gap-2 rounded-lg border border-dashed border-panel-600 bg-panel-950/70 px-4 py-2 text-xs text-slate-300">
                     <Upload size={14} aria-hidden className="text-accent-hover" />
-                    {t('timeline.emptyHint')}
+                    {/* En un teléfono no hay nada que arrastrar ni Explorador
+                        del que traerlo: lo que hay es la ficha Medios. */}
+                    {t(unaMano ? 'timeline.emptyHintPhone' : 'timeline.emptyHint')}
                   </p>
                 </div>
               )}

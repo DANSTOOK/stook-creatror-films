@@ -19,6 +19,7 @@ import {
 import { framesToTimecode } from '@shared/utils/timecode';
 import { useProjectStore } from '@renderer/store/useProjectStore';
 import { useSessionStore } from '@renderer/store/useSessionStore';
+import { useWindowSizeClass } from '@renderer/layout/useWindowSizeClass';
 import { useTransport } from '@renderer/hooks/useTransport';
 import { projectContentLength } from '@renderer/components/Timeline/timelineOps';
 import { tip } from '@renderer/components/Tooltip/Tooltip';
@@ -119,6 +120,7 @@ export function PreviewViewport(): JSX.Element {
   const timecode = framesToTimecode(project.currentFrame, project.fps);
   const duration = framesToTimecode(length, project.fps);
   const fullscreen = ui.fullscreenViewer;
+  const unaMano = useWindowSizeClass() === 'compact';
   const sectionRef = useRef<HTMLElement>(null);
 
   // The full-screen viewer takes the screen, not just the window, as Final
@@ -468,7 +470,12 @@ export function PreviewViewport(): JSX.Element {
                   <Film size={20} />
                 </span>
                 <p className="text-sm font-semibold text-slate-200">{t('viewer.emptyTitle')}</p>
-                <p className="max-w-xs text-xs leading-relaxed text-slate-400">{t('viewer.emptyHint')}</p>
+                {/* «Arrástralos a la línea de tiempo» no se puede hacer con un
+                    dedo ni hay de dónde arrastrarlos: en el teléfono se dice
+                    el gesto que sí existe. */}
+                <p className="max-w-xs text-xs leading-relaxed text-slate-400">
+                  {t(unaMano ? 'viewer.emptyHintPhone' : 'viewer.emptyHint')}
+                </p>
                 <button
                   type="button"
                   data-testid="viewer-empty-import"

@@ -94,7 +94,7 @@ async function main() {
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 app.whenReady().then(() => {
   const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: { sandbox: true } });
-  win.loadURL('http://127.0.0.1:${puerto}/index.html');
+  win.loadURL('http://127.0.0.1:${puerto}/index.html?automatizado=1');
 });
 `,
     'utf8',

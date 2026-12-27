@@ -1961,3 +1961,47 @@ cuadra, se deduce de la proporción, y si tampoco, se para con un error en vez d
 escribir basura. La batería de exportación de Android lo cubre -el GIF sale a
 disco y lo lee ffmpeg-, pero la lección es la de siempre: un formato de imagen
 se comprueba mirándolo.
+
+## Lo primero que ve quien lo abre, y dos frases de escritorio (26 dic 2026)
+
+El recorrido de bienvenida -seis paradas con un foco encima de cada parte del
+editor, la primera vez que se abre- **no apareció nunca en el teléfono**. No
+estaba apagado a propósito. El puente de Android es un Proxy que fabrica una
+función para cada miembro que no conoce, `automated` no estaba entre los que
+conoce, y una función es cierta: `if (done || window.filmora?.automated)
+return;` salía siempre por ahí.
+
+Y si hubiera aparecido habría sido peor. De sus seis paradas, cuatro no existen
+en un teléfono: los paneles se montan de uno en uno -el que diga la ficha de
+abajo-, así que `[data-panel="media"]` sólo está cuando ya estás en Medios, y el
+selector de espacios de trabajo no se monta nunca. El recorrido se habría
+quedado sin nada que iluminar, oscureciendo la pantalla entera para contar que
+los clips se sueltan con el ratón, que C corta, que M pone un marcador y que el
+botón derecho enseña más cosas.
+
+Ahora hay cinco paradas suyas -el visor, las tres fichas de abajo y Exportar-,
+todas sobre algo que en un teléfono está de verdad en la pantalla, y contando el
+gesto que sí se puede hacer: tocar Añadir en un medio, mantener pulsado un corte
+para su menú. Arrastrar se sigue diciendo, porque arrastrar es exactamente lo
+que se hace con el dedo; lo que se fue es el botón derecho, el doble clic y el
+Explorador.
+
+`tests/ui/android-bienvenida.mjs` lo comprueba: que sale, que son cinco, que
+cada una ilumina algo con tamaño dentro de la pantalla, que la tarjeta no se
+sale por los lados, y que ninguna explica un gesto de ratón. Las demás baterías
+abren la página con `?automatizado=1` -el puente lo lee de la dirección, porque
+aquí no hay preload que les pase nada- justo para que el recorrido no les caiga
+encima; ésta la abre sin la consulta, que es como la abre un teléfono recién
+instalado.
+
+De paso, dos frases que seguían hablando de un escritorio donde se leían en un
+teléfono: la línea de tiempo vacía decía «arrastra vídeo, audio o imágenes desde
+la biblioteca o desde el Explorador» -no hay nada que arrastrar ni Explorador-, y
+el visor vacío «impórtalos y arrástralos a la línea de tiempo». Ahora dicen la
+ficha y el gesto que hay: Medios, y tocar Añadir.
+
+Y la cabecera del diálogo: el de exportación lleva el título y tres botones, y
+en 358 px el título se quedaba en «Ex...». Donde hay botones arriba y la ventana
+es de una mano, el título se va a los lectores de pantalla -que es quien de
+verdad lo necesita, porque `aria-labelledby` apunta ahí- y los botones se quedan
+con el ancho entero.

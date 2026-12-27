@@ -45,7 +45,7 @@ const TIPOS = {
  * una ejecución a la siguiente, y las pruebas que cuentan proyectos o ficheros
  * contarían los de ayer.
  */
-export async function abrirWebView({ carpeta, ancho = 390, alto = 844, tactil = true } = {}) {
+export async function abrirWebView({ carpeta, ancho = 390, alto = 844, tactil = true, tour = false } = {}) {
   if (!existsSync(join(DIST, 'index.html'))) {
     console.error('Falta dist-android: npx vite build --config vite.config.android.ts');
     process.exit(1);
@@ -68,6 +68,18 @@ export async function abrirWebView({ carpeta, ancho = 390, alto = 844, tactil = 
   // Un proceso principal de tres líneas: una ventana, sin preload, sin nada. Es
   // a propósito que no se parezca al del editor - lo que se prueba es que el
   // pintor no lo necesita.
+  /*
+    Que la página sepa que esto es una prueba.
+
+    El recorrido de bienvenida se abre solo la primera vez y se pone por
+    encima de todo; con el aplicativo recién instalado en una ventana limpia,
+    eso es exactamente lo que hay. El puente lo lee de la dirección porque
+    aquí no hay preload que le pase nada, y porque un teléfono de verdad nunca
+    abre el index con una consulta detrás. Con SCF_TOUR=1 se deja salir, que
+    es como se mira.
+  */
+  const automatizado = tour || process.env.SCF_TOUR === '1' ? '' : '?automatizado=1';
+
   const arranque = join(trabajo, 'main.cjs');
   writeFileSync(
     arranque,
@@ -75,7 +87,7 @@ export async function abrirWebView({ carpeta, ancho = 390, alto = 844, tactil = 
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 app.whenReady().then(() => {
   const win = new BrowserWindow({ show: false, width: ${ancho}, height: ${alto}, webPreferences: { sandbox: true } });
-  win.loadURL('http://127.0.0.1:${puerto}/index.html');
+  win.loadURL('http://127.0.0.1:${puerto}/index.html${automatizado}');
 });
 `,
     'utf8',

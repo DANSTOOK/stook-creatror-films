@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { pushBackLayer } from '@renderer/layout/backStack';
+import { useWindowSizeClass } from '@renderer/layout/useWindowSizeClass';
 import { X, type LucideIcon } from 'lucide-react';
 import { useT } from '@renderer/i18n';
 
@@ -87,6 +88,17 @@ export function Dialog({
 }: DialogProps): JSX.Element {
   const t = useT();
   const titleId = useId();
+  /*
+    El título, cuando no cabe con los botones.
+
+    En el teléfono la cabecera del diálogo de exportación llevaba el título y
+    tres botones en 358 px, y el título se quedaba en «Ex...»: tres letras que
+    no dicen nada ocupando sitio. Donde hay botones arriba y la ventana es de
+    una mano, el título se va a los lectores de pantalla -que es quien de
+    verdad lo necesita, porque `aria-labelledby` apunta aquí- y los botones se
+    quedan con el ancho entero.
+  */
+  const titleOculto = useWindowSizeClass() === 'compact' && Boolean(headerActions);
   const boxRef = useRef<HTMLDivElement>(null);
   // Read through refs, so the listeners below are set up once per dialog.
   const closeRef = useRef(onClose);
@@ -179,12 +191,19 @@ export function Dialog({
         data-closing={closing}
         className={`scf-dialog panel rounded-panel ${widthClass} max-h-[90vh] shadow-2xl shadow-black/60 outline-none ${className}`}
       >
-        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[color:var(--hairline)] bg-gradient-to-b from-panel-800 to-panel-900 px-4">
-          <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-base font-semibold text-slate-100">
-            {Icon && <Icon size={16} className="shrink-0 text-slate-400" aria-hidden />}
-            <span className="truncate">{title}</span>
+        <header className={`flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[color:var(--hairline)] bg-gradient-to-b from-panel-800 to-panel-900 ${titleOculto ? 'px-2' : 'px-4'}`}>
+          <h2
+            id={titleId}
+            className={
+              titleOculto
+                ? 'sr-only'
+                : 'flex min-w-0 items-center gap-2 text-base font-semibold text-slate-100'
+            }
+          >
+            {Icon && !titleOculto && <Icon size={16} className="shrink-0 text-slate-400" aria-hidden />}
+            <span className={titleOculto ? undefined : 'truncate'}>{title}</span>
           </h2>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className={`flex items-center gap-2 ${titleOculto ? 'min-w-0 flex-1 justify-end' : 'shrink-0'}`}>
             {headerActions}
             {showCloseButton && dismissible && (
               <button

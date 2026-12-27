@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { create } from 'zustand';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { useT, type MessageKey } from '@renderer/i18n';
+import { useWindowSizeClass } from '@renderer/layout/useWindowSizeClass';
 
 /**
  * The welcome tour: the first time the editor opens, six stops round it -
@@ -26,6 +27,28 @@ const STOPS: readonly Stop[] = [
   { target: '[data-panel="inspector"]', title: 'tour.inspectorTitle', body: 'tour.inspector' },
   { target: '[data-testid="workspace-picker"]', title: 'tour.workspacesTitle', body: 'tour.workspaces' },
   { target: '[data-testid="titlebar-export"]', title: 'tour.exportTitle', body: 'tour.export' },
+];
+
+/*
+  Y el mismo recorrido en un teléfono, que no es el mismo.
+
+  De las seis paradas de arriba, en un teléfono **cuatro no existen**: los
+  paneles se montan de uno en uno -el que diga la ficha de abajo-, así que
+  `[data-panel="media"]` sólo está cuando ya estás en Medios, y el selector de
+  espacios de trabajo no se monta nunca. El recorrido se quedaba sin nada que
+  iluminar y oscurecía la pantalla entera para contar, además, que se arrastra
+  con el ratón y que el botón derecho enseña más cosas. Es lo primero que ve
+  alguien que abre el aplicativo por primera vez.
+
+  Aquí se ilumina lo que sí está -el visor, las tres fichas de abajo y
+  Exportar- y se cuenta el gesto que sí se puede hacer con un dedo.
+*/
+const PARADAS_TELEFONO: readonly Stop[] = [
+  { target: '[data-testid="preview-panel"]', title: 'tour.viewerTitle', body: 'tour.viewerPhone' },
+  { target: '[data-testid="phone-tab-media"]', title: 'tour.libraryTitle', body: 'tour.libraryPhone' },
+  { target: '[data-testid="phone-tab-timeline"]', title: 'tour.timelineTitle', body: 'tour.timelinePhone' },
+  { target: '[data-testid="phone-tab-inspector"]', title: 'tour.inspectorTitle', body: 'tour.inspectorPhone' },
+  { target: '[data-testid="titlebar-export"]', title: 'tour.exportTitle', body: 'tour.exportPhone' },
 ];
 
 const DONE_KEY = 'scf.tourDone';
@@ -69,8 +92,9 @@ export function WelcomeTour(): JSX.Element | null {
   const { finish, go } = useTour.getState();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
+  const paradas = useWindowSizeClass() === 'compact' ? PARADAS_TELEFONO : STOPS;
 
-  const stop = step === null ? null : STOPS[step];
+  const stop = step === null ? null : paradas[step];
   const measure = useCallback(() => {
     setViewport({ width: window.innerWidth, height: window.innerHeight });
     const element = stop ? (document.querySelector(stop.target) as HTMLElement | null) : null;
@@ -83,7 +107,7 @@ export function WelcomeTour(): JSX.Element | null {
     const timer = setInterval(measure, 500);
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') finish();
-      else if (event.key === 'ArrowRight' || event.key === 'Enter') step < STOPS.length - 1 ? go(step + 1) : finish();
+      else if (event.key === 'ArrowRight' || event.key === 'Enter') step < paradas.length - 1 ? go(step + 1) : finish();
       else if (event.key === 'ArrowLeft' && step > 0) go(step - 1);
       else return;
       event.preventDefault();
@@ -95,12 +119,14 @@ export function WelcomeTour(): JSX.Element | null {
       clearInterval(timer);
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [step, measure, finish, go]);
+  }, [step, measure, finish, go, paradas]);
 
   if (step === null || !stop) return null;
-  const last = step === STOPS.length - 1;
+  const last = step === paradas.length - 1;
   // The card beside what is lit: under it when there is room, else above, else in the middle.
-  const cardWidth = 320;
+  // 320 px fijos en una pantalla de 390 dejan la tarjeta pegada a los dos
+  // bordes; aquí nunca ocupa más de lo que hay menos un margen.
+  const cardWidth = Math.min(320, viewport.width - 24);
   const lit = rect ? { left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 } : null;
   let left = viewport.width / 2 - cardWidth / 2;
   let top = viewport.height / 2 - 90;
@@ -134,7 +160,7 @@ export function WelcomeTour(): JSX.Element | null {
       >
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="text-2xs font-medium tabular-nums text-slate-400" data-testid="welcome-tour-count">
-            {t('tour.count', { step: step + 1, count: STOPS.length })}
+            {t('tour.count', { step: step + 1, count: paradas.length })}
           </span>
           <button type="button" data-testid="welcome-tour-skip" className="tool-button tool-button-dense h-6 gap-1 px-1.5 text-2xs text-slate-400" onClick={finish}>
             <X size={12} aria-hidden />
@@ -147,7 +173,7 @@ export function WelcomeTour(): JSX.Element | null {
         <p className="mt-1 text-xs leading-relaxed text-slate-300">{t(stop.body)}</p>
         <div className="mt-3 flex items-center gap-1.5">
           <div className="flex flex-1 gap-1" aria-hidden>
-            {STOPS.map((entry, index) => (
+            {paradas.map((entry, index) => (
               <span key={entry.title} className={`h-1.5 rounded-full transition-all ${index === step ? 'w-4 bg-accent' : 'w-1.5 bg-panel-600'}`} />
             ))}
           </div>

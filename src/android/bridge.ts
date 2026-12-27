@@ -207,6 +207,28 @@ export function installAndroidBridge(): void {
         // de archivos en vez del diálogo del sistema - o esconde lo que no.
         if (propiedad === 'native') return false;
 
+        /*
+          Los otros dos miembros que no son funciones.
+
+          El Proxy fabrica una función para todo lo que no conoce, y una
+          función es cierta: `window.filmora.automated` daba verdadero, y el
+          recorrido de bienvenida -que es lo primero que ve quien abre esto por
+          primera vez- no apareció nunca en el teléfono. No estaba apagado a
+          propósito; es que preguntarlo respondía que sí.
+
+          Automatizado sólo cuando se pide por la dirección, que es como las
+          baterías abren la página: un teléfono de verdad nunca lleva eso, y
+          así las pruebas no se encuentran el recorrido por encima de todo.
+        */
+        if (propiedad === 'automated') {
+          try {
+            return new URLSearchParams(globalThis.location?.search ?? '').get('automatizado') === '1';
+          } catch {
+            return false;
+          }
+        }
+        if (propiedad === 'systemReducedMotion') return false;
+
         // Pero sí hay dónde guardar un proyecto, y eso es una pregunta
         // aparte: ver canStoreProjects en el pintor.
         if (propiedad === 'projectsInPage') return true;
