@@ -2005,3 +2005,84 @@ en 358 px el título se quedaba en «Ex...». Donde hay botones arriba y la vent
 es de una mano, el título se va a los lectores de pantalla -que es quien de
 verdad lo necesita, porque `aria-labelledby` apunta ahí- y los botones se quedan
 con el ancho entero.
+
+## El APK se puede compilar aquí (27 dic 2026)
+
+Dos sitios de este repositorio dicen que el APK se compila en la nube porque
+«el Java de este Windows está roto»: la cabecera de `android-probe.yml`
+-«su PipeImpl no consigue abrir la tubería que necesita cualquier selector NIO
+("Unable to establish loopback connection")»- y, repitiéndolo, la de
+`android-editor.yml`. El síntoma era verdad. La conclusión, no: no es el Java,
+es *dónde* pone el socket.
+
+`Pipe.open()` y `Selector.open()` fallan, pero un loopback TCP a mano funciona,
+y los canales NIO a mano también. La excepción trae causa, y la causa lo dice
+todo:
+
+    Caused by: java.net.SocketException: Invalid argument: connect
+        at java.base/sun.nio.ch.UnixDomainSockets.connect0(Native Method)
+
+Desde JDK 17, `PipeImpl` pide primero un socket de **dominio Unix** -Windows 10
+y 11 los admiten- y sólo cae al TCP si falla el `bind`. Aquí el `bind` funciona;
+lo que falla es el `connect`. Al no fallar donde está escrito el repliegue, no
+hay repliegue: falla la tubería, y con ella el selector y el demonio de Gradle.
+
+El nombre del socket sale de `UnixDomainSocketsUtil.getTempDir()`, que mira
+`NetProperties.get("jdk.net.unixdomain.tmpdir")` y, si no está, la variable
+`TEMP`. Y probando carpeta por carpeta aparece el patrón:
+
+| Carpeta | `bind` | `connect` |
+|---|---|---|
+| `%TEMP%` (`...\AppData\Local\Temp`) | bien | **Invalid argument** |
+| una subcarpeta suya | bien | **Invalid argument** |
+| `...\AppData\Local` y `...\AppData` | bien | **Invalid argument** |
+| `C:\Users\defaultuser0\Desktop` | bien | bien |
+| `C:\Windows\Temp` | bien | bien |
+
+No es el nombre corto 8.3 de `%TEMP%` -la misma carpeta escrita entera falla
+igual- ni un punto de análisis repetido: `fsutil` dice que no lo es. Es el
+árbol de `AppData` entero, que en esta máquina lleva una ACL de caja de arena
+(`CodexSandboxUsers`) y ahí el `connect` de AF_UNIX devuelve EINVAL. Fuera de
+`AppData` funciona.
+
+La propiedad `-Djdk.net.unixdomain.tmpdir=...` **no** sirve: `NetProperties`
+lee `conf/net.properties` del JDK, no las propiedades del sistema. Lo que sirve
+es la variable del proceso:
+
+    TEMP='C:\Windows\Temp' TMP='C:\Windows\Temp'
+
+Con eso, `Pipe.open: BIEN`, `Selector.open: BIEN`, y Gradle arranca.
+
+### La receta, y lo que salió
+
+Está en `tools/android-editor/compilar-aqui.sh`. Dos cosas más hicieron falta:
+
+- **La plataforma.** La plantilla de Tauri pide `compileSdk 37`, que todavía no
+  está publicada; aquí había la 35, y `tauri-plugin-dialog`, `tauri-plugin-fs`
+  y `tauri-android` exigen 36 o más. El propio AGP se bajó la 36 y sus
+  build-tools durante el primer intento, así que basta con poner 36 en el
+  `build.gradle.kts` generado -que está en `.gitignore`, no se commitea-. Es
+  lo mismo que hace el flujo cuando prueba de 37 hacia abajo.
+- **La clave.** Gradle firma con `~/.android/debug.keystore`, y aquí no había
+  ninguno, así que se copia el almacén estable antes de compilar.
+
+Resultado: `app-universal-debug.apk`, 36 548 742 bytes (34,9 MB), `arm64-v8a`,
+`com.danstook.scfeditor.debug`, `compileSdk`/`targetSdk` 36, firmado con
+`38c8b3f69a0eb974786823954db42ffebb5fc2596422b43c4a5f56783c61a8d0`, que es la
+huella del almacén estable. Comprobado con `apksigner verify --print-certs`,
+que lee las firmas v2 y v3; `keytool -printcert -jarfile` sólo ve la v1 y aquí
+no la hay.
+
+Esto no quita el secreto `ANDROID_DEBUG_KEYSTORE_B64` de en medio: mientras no
+esté puesto, el APK que publica una etiqueta sigue yendo con una clave inventada
+por compilación. Lo que cambia es que ya no hace falta la nube para tener un APK
+que se pueda probar en el teléfono.
+
+### Lo que hay que hacer una vez, y duele
+
+El APK instalado en el teléfono salió de la nube, firmado con una clave
+inventada. Éste va con la clave estable. Android no deja instalar encima de otro
+firmado distinto, así que esta vez hay que desinstalar antes, y lo guardado en
+la versión anterior se va con ella. Es la última vez que pasa: a partir de este
+APK, todos los firmados con el mismo almacén se instalan encima sin tocar los
+proyectos.

@@ -13,6 +13,9 @@
 # Se compila en la nube por lo mismo que la sonda: el Java de este Windows no
 # consigue abrir la tubería que necesita el demonio de Gradle. Está explicado
 # en android-probe.yml, que es de donde sale toda esta receta.
+# Ya no es cierto que no se pueda aquí -la causa era la carpeta de la tubería,
+# no el Java-: compilar-aqui.sh saca el mismo APK en este PC. La nube se queda
+# porque trae el SDK hecho y publica la etiqueta.
 #
 # El APK es de DEPURACIÓN. Va firmado con la clave que guarda el secreto
 # ANDROID_DEBUG_KEYSTORE_B64 del repositorio -un almacén PKCS12 en base64, con

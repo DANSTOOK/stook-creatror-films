@@ -8,6 +8,13 @@
 # sueltos, solo PipeImpl falla. El runner de Ubuntu no tiene ese problema y
 # además ya trae el SDK, así que aquí el APK sale en minutos.
 #
+# CORRECCIÓN (27 dic 2026): no era el Java. PipeImpl pide primero un socket de
+# dominio Unix cuyo nombre sale de %TEMP%, y en el árbol de AppData de esta
+# máquina el connect de AF_UNIX devuelve EINVAL -por eso "AF_UNIX funciona
+# suelto": se probaba en otra carpeta-. Con TEMP fuera de AppData, Gradle
+# arranca y el APK se compila aquí: tools/android-editor/compilar-aqui.sh.
+# Contado entero en docs/android-port-qa.md.
+#
 # El APK es de DEPURACIÓN y va firmado con la clave de depuración de Android.
 # Sirve para medir en un aparato propio; no es una versión para distribuir.
 name: Sonda Android (APK)
